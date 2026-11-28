@@ -38,6 +38,7 @@ class User extends Authenticatable implements FilamentUser
         'retail_store',
         'partners_manager',
         'can_sales',
+        'can_supplier_order',
         'network_restricted',
         'cosign_username',
         'cosign_password',
@@ -58,12 +59,13 @@ class User extends Authenticatable implements FilamentUser
         'assistant' => 'can_assistant',
         'retail' => 'can_retail',
         'sales' => 'can_sales',
+        'supplier_order' => 'can_supplier_order',
     ];
 
     /**
      * Sections that stay hidden when their column has no value yet.
      */
-    private const SECTIONS_OFF_BY_DEFAULT = ['dashboard', 'assistant', 'retail', 'sales'];
+    private const SECTIONS_OFF_BY_DEFAULT = ['dashboard', 'assistant', 'retail', 'sales', 'supplier_order'];
 
     /**
      * Sections a network_restricted user opens only from the company's network.
@@ -104,6 +106,7 @@ class User extends Authenticatable implements FilamentUser
             'can_assistant' => 'boolean',
             'can_retail' => 'boolean',
             'can_sales' => 'boolean',
+            'can_supplier_order' => 'boolean',
             'network_restricted' => 'boolean',
         ];
     }

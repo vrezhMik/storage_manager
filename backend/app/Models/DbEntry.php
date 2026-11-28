@@ -29,6 +29,8 @@ class DbEntry extends Model
         'api_sales_monthly',
         'api_retail_plan',
         'api_retail_suppliers',
+        'api_supplier_list',
+        'api_supplier_order',
         'allowed_ips',
         'catalog_url',
         'api_stock',

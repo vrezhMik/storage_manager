@@ -79,6 +79,10 @@ class UserResource extends Resource
                     Forms\Components\Checkbox::make('can_sales')
                         ->label('Վաճառքներ (Sales, e-invoicing)')
                         ->default(false),
+                    Forms\Components\Checkbox::make('can_supplier_order')
+                        ->label('Պատվեր մատակարարին (Supplier order)')
+                        ->helperText('Պահեստը՝ Retail store դաշտից. դատարկ = բոլոր պահեստները։')
+                        ->default(false),
                     Forms\Components\Checkbox::make('network_restricted')
                         ->label('Միայն կազմակերպության ցանցից')
                         ->helperText('Մանրածախ և Գնի հարցում բաժինները կբացվեն միայն DB Config-ի Allowed IPs հասցեներից։')
@@ -159,6 +163,7 @@ class UserResource extends Resource
                             'can_assistant' => 'Flexik օգնական',
                             'can_retail' => 'Մանրածախ',
                             'can_sales' => 'Վաճառքներ',
+                            'can_supplier_order' => 'Պատվեր մատակարարին',
                         ])->filter(fn ($label, $column) => (bool) $record->{$column})->values()->all())
                         ->badge()
                         ->placeholder('—'),

@@ -285,6 +285,38 @@ class OrderController extends Controller
         ]));
     }
 
+    // Suppliers that delivered to the user's store in the last year.
+    public function supplierList(Request $request): Response
+    {
+        return $this->proxy($request, 'supplier list', $this->withUserStore($request, []));
+    }
+
+    /**
+     * ?supplier=<partner code> &days=N (1..365, default 30): the supplier's
+     * goods with stock, sales over N days, minimum and pack size.
+     */
+    public function supplierOrder(Request $request): Response
+    {
+        $supplier = trim((string) $request->query('supplier', ''));
+        if ($supplier === '' || mb_strlen($supplier) > 50) {
+            return response()->json(['message' => 'Supplier is required'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $days = filter_var($request->query('days', 30), FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1, 'max_range' => 365],
+        ]);
+        if ($days === false) {
+            return response()->json([
+                'message' => 'Invalid days, expected a number from 1 to 365',
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        return $this->proxy($request, 'supplier order', $this->withUserStore($request, [
+            'Supplier' => $supplier,
+            'Days' => $days,
+        ]));
+    }
+
     /**
      * Adds Store=<the user's store> for 1C. The store always comes from the
      * account, never from the request, so a store user sees only its own
@@ -440,6 +472,8 @@ class OrderController extends Controller
             'sales monthly' => $dbEntry->api_sales_monthly,
             'retail plan' => $dbEntry->api_retail_plan,
             'retail suppliers' => $dbEntry->api_retail_suppliers,
+            'supplier list' => $dbEntry->api_supplier_list,
+            'supplier order' => $dbEntry->api_supplier_order,
             default => $dbEntry->api_get_orders,
         };
 
