@@ -45,6 +45,7 @@ class User extends Authenticatable implements FilamentUser
         'mobile_id_phone',
         'nikita_phone',
         'ehdm_cashier_id',
+        'inactivity_days',
     ];
 
     /**
@@ -83,6 +84,8 @@ class User extends Authenticatable implements FilamentUser
         'password',
         'remember_token',
         'cosign_password',
+        'telegram_chat_id',
+        'telegram_link_token',
     ];
 
     /**
@@ -108,6 +111,8 @@ class User extends Authenticatable implements FilamentUser
             'can_sales' => 'boolean',
             'can_supplier_order' => 'boolean',
             'network_restricted' => 'boolean',
+            'last_seen_at' => 'datetime',
+            'inactivity_days' => 'integer',
         ];
     }
 

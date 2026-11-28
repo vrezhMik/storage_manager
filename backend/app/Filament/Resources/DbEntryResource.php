@@ -130,6 +130,18 @@ class DbEntryResource extends Resource
                 ->label('API: Sales order (POST)')
                 ->helperText('The terminal\'s "Ուղարկել 1C" posts {BuyerTIN, BuyerName, Date, Comment, Manager, Items:[{Code, Quantity, Price}]} here, e.g. http://host:port/terminal/hs/Eportal/SalesOrder. Answer: {"Number","Ref"} or {"Error"}.')
                 ->maxLength(255),
+            Forms\Components\TextInput::make('inactivity_days')
+                ->label('Telegram հիշեցում, եթե X աշխ. օր չեն օգտվել')
+                ->helperText('Ամեն աշխատանքային օր 10:00-ին. շաբաթ-կիրակին չեն հաշվվում։ Դատարկ կամ 0 = անջատված։ Օգտատիրոջ քարտում կարելի է փոխել։')
+                ->numeric()
+                ->minValue(0)
+                ->maxValue(60),
+            Forms\Components\Select::make('inactivity_responsible_id')
+                ->label('Պատասխանատու (ստանում է ամփոփումը)')
+                ->helperText('Նա էլ պետք է միացնի Telegram-ը տերմինալի գլխավոր էջից։')
+                ->relationship('inactivityResponsible', 'name')
+                ->searchable()
+                ->preload(),
             Forms\Components\Textarea::make('allowed_ips')
                 ->label('Allowed IPs (company network)')
                 ->helperText('The company\'s public IPs, one per line (ranges like 203.0.113.0/24 work). For users marked "Միայն կազմակերպության ցանցից". Empty = those users are refused.')

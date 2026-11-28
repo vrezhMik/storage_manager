@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Symfony\Component\HttpFoundation\IpUtils;
 
 class DbEntry extends Model
@@ -31,6 +33,8 @@ class DbEntry extends Model
         'api_retail_suppliers',
         'api_supplier_list',
         'api_supplier_order',
+        'inactivity_days',
+        'inactivity_responsible_id',
         'allowed_ips',
         'catalog_url',
         'api_stock',
@@ -91,5 +95,16 @@ class DbEntry extends Model
         $allowed = preg_split('/[\s,;]+/', (string) $this->allowed_ips, -1, PREG_SPLIT_NO_EMPTY);
 
         return $ip !== null && IpUtils::checkIp($ip, $allowed);
+    }
+
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class);
+    }
+
+    // Gets the summary of who has not used the terminal.
+    public function inactivityResponsible(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'inactivity_responsible_id');
     }
 }

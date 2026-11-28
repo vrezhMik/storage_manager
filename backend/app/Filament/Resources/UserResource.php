@@ -107,6 +107,13 @@ class UserResource extends Resource
                         ->helperText('Phone with the Nikita app, e.g. 37491123456. The user confirms in the app.')
                         ->tel()
                         ->maxLength(20),
+                    Forms\Components\TextInput::make('inactivity_days')
+                        ->label('Telegram հիշեցում, եթե X աշխ. օր չի օգտվել')
+                        ->helperText(fn (?User $record) => 'Դատարկ = ընկերության (DB Config) կարգավորումը, 0 = չհիշեցնել։ '
+                            .($record?->telegram_chat_id ? 'Telegram-ը միացված է ✅' : 'Telegram-ը միացված չէ. օգտատերը այն միացնում է տերմինալի գլխավոր էջից։'))
+                        ->numeric()
+                        ->minValue(0)
+                        ->maxValue(60),
                     Forms\Components\TextInput::make('ehdm_cashier_id')
                         ->label('e-ՀԴՄ cashier number (Գանձապահ)')
                         ->helperText('Printed on this user\'s receipts. Empty = 1.')
@@ -152,6 +159,15 @@ class UserResource extends Resource
                     Tables\Columns\IconColumn::make('allow_manual_text_input')
                         ->boolean()
                         ->label('Text input'),
+                    Tables\Columns\TextColumn::make('last_seen_at')
+                        ->label('Վերջին ակտիվություն')
+                        ->dateTime('d.m.Y H:i', 'Asia/Yerevan')
+                        ->sortable()
+                        ->placeholder('—'),
+                    Tables\Columns\IconColumn::make('telegram_connected')
+                        ->label('Telegram')
+                        ->state(fn (User $record) => filled($record->telegram_chat_id))
+                        ->boolean(),
                     Tables\Columns\TextColumn::make('visible_sections')
                         ->label('Sections')
                         ->state(fn (User $record) => collect([

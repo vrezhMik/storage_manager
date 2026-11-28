@@ -60,6 +60,15 @@ return [
         'webhook_secret' => env('SUPPORT_TELEGRAM_WEBHOOK_SECRET'),
     ],
 
+    // The terminal's own bot: reminders to users who have not used the terminal
+    // for some working days, and a summary to the company's responsible person.
+    // Users connect it themselves from the terminal's home page.
+    'terminal_telegram' => [
+        'token' => env('TERMINAL_TELEGRAM_BOT_TOKEN'),
+        'username' => env('TERMINAL_TELEGRAM_BOT_USERNAME'),
+        'webhook_secret' => env('TERMINAL_TELEGRAM_WEBHOOK_SECRET'),
+    ],
+
     // The page on flexit.am that holds the support portal (links in emails).
     'support_portal' => [
         'url' => env('SUPPORT_PORTAL_URL', 'https://flexit.am/arm/1c-cragir-xndir/'),

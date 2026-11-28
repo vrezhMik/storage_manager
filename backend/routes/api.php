@@ -15,6 +15,12 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('throttle:5,1')->post('support/tickets', [SupportTicketController::class, 'store']);
 Route::middleware('throttle:30,1')->get('support/tickets/{token}', [SupportTicketController::class, 'show']);
 Route::post('telegram/support/{secret}', [SupportTicketController::class, 'telegram']);
+Route::post('telegram/terminal/{secret}', [\App\Http\Controllers\Api\TelegramLinkController::class, 'webhook']);
+Route::middleware('auth.jwt')->prefix('telegram')->group(function (): void {
+    Route::get('status', [\App\Http\Controllers\Api\TelegramLinkController::class, 'status']);
+    Route::post('link', [\App\Http\Controllers\Api\TelegramLinkController::class, 'link']);
+    Route::delete('link', [\App\Http\Controllers\Api\TelegramLinkController::class, 'unlink']);
+});
 
 // The customer support portal (replaces Fluent Support on flexit.am).
 Route::prefix('support/portal')->group(function (): void {
