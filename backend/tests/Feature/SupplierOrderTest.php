@@ -78,6 +78,16 @@ class SupplierOrderTest extends TestCase
             && $request['Store'] === 'Մաշտոց 12');
     }
 
+    public function test_1c_not_answering_gives_a_clear_timeout(): void
+    {
+        Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('timed out'));
+        $user = $this->user(true);
+
+        $this->getJson('/api/supplier-list', $this->headers($user))
+            ->assertStatus(504)
+            ->assertJsonPath('message', '1C did not answer (supplier list)');
+    }
+
     public function test_the_order_needs_a_supplier_and_valid_days(): void
     {
         $user = $this->user(true);

@@ -63,6 +63,9 @@ const saveSettings = (settings: Settings) => {
   }
 };
 
+const loadError = (err: unknown, fallback: string) =>
+  String((err as Error)?.message ?? "").includes("(504)") ? "1C-ն չպատասխանեց. փորձեք մի փոքր ուշ" : fallback;
+
 const clampInt = (value: string, min: number, max: number, fallback: number) => {
   const n = Math.round(Number(value));
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
@@ -193,7 +196,7 @@ function SupplierOrderView() {
       })
       .catch((err) => {
         console.error("Supplier list failed", err);
-        setError("Չհաջողվեց ստանալ մատակարարների ցուցակը");
+        setError(loadError(err, "Չհաջողվեց ստանալ մատակարարների ցուցակը"));
       })
       .finally(() => setListLoading(false));
   }, [settings.supplier]);
@@ -225,7 +228,7 @@ function SupplierOrderView() {
       .catch((err: any) => {
         if (controller.signal.aborted || err?.name === "AbortError") return;
         console.error("Supplier order failed", err);
-        setError("Չհաջողվեց ստանալ տվյալները");
+        setError(loadError(err, "Չհաջողվեց ստանալ տվյալները"));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -277,7 +280,7 @@ function SupplierOrderView() {
             <div>
               <h2 className="text-xl font-semibold text-foreground">Պատվեր մատակարարին</h2>
               <p className="text-sm text-muted-foreground">
-                Ընտրեք մատակարարը. ցուցակում նրանից վերջին անգամ ստացված ապրանքներն են
+                Ընտրեք մատակարարը. ցուցակում այն ապրանքներն են, որոնք վերջին անգամ (2 տարվա ընթացքում) բերել է հենց այս մատակարարը
               </p>
             </div>
             <SupplierPicker suppliers={suppliers} value={supplier} onChange={setSupplier} disabled={listLoading} />

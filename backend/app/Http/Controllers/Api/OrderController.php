@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\DbEntry;
 use Carbon\Carbon;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Symfony\Component\HttpFoundation\Response;
@@ -512,11 +513,20 @@ class OrderController extends Controller
             );
         }
 
-        $response = Http::withBasicAuth($dbEntry->username, $dbEntry->password)
-            ->acceptJson()
-            ->withHeaders(['Accept-Encoding' => 'identity'])
-            ->withOptions(['http_errors' => false])
-            ->get($baseUrl, $mergedQuery);
+        try {
+            $response = Http::withBasicAuth($dbEntry->username, $dbEntry->password)
+                ->acceptJson()
+                ->withHeaders(['Accept-Encoding' => 'identity'])
+                ->withOptions(['http_errors' => false])
+                ->get($baseUrl, $mergedQuery);
+        } catch (ConnectionException $e) {
+            // 1C did not answer in time or cannot be reached: say so instead of a bare 500.
+            report($e);
+
+            return response()->json([
+                'message' => '1C did not answer ('.$type.')',
+            ], Response::HTTP_GATEWAY_TIMEOUT);
+        }
 
         if ($response->failed()) {
             return response()->json([
