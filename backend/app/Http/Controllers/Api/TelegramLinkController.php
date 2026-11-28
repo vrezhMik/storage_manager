@@ -19,10 +19,21 @@ class TelegramLinkController extends Controller
 {
     public function status(Request $request, TerminalTelegram $telegram): JsonResponse
     {
+        $user = $request->user();
+        $connected = filled($user->telegram_chat_id);
+
         return response()->json([
-            'available' => $telegram->enabled(),
-            'connected' => filled($request->user()->telegram_chat_id),
+            // Only people who get messages see the button (or can switch them off).
+            'available' => $telegram->enabled() && ($connected || self::getsMessages($user)),
+            'connected' => $connected,
         ]);
+    }
+
+    // Reminded when idle (own setting or the company's), or the summary's receiver.
+    public static function getsMessages(User $user): bool
+    {
+        return (int) ($user->inactivity_days ?? $user->dbEntry?->inactivity_days) > 0
+            || \App\Models\DbEntry::where('inactivity_responsible_id', $user->id)->exists();
     }
 
     public function link(Request $request, TerminalTelegram $telegram): JsonResponse

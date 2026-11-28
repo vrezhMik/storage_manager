@@ -70,11 +70,27 @@ class InactivityReminderTest extends TestCase
     {
         $user = $this->user('Aram', ['last_seen_at' => now()->subDays(3)]);
 
-        $this->getJson('/api/telegram/status', $this->headers($user))
-            ->assertOk()
-            ->assertJson(['available' => true, 'connected' => false]);
+        $this->getJson('/api/telegram/status', $this->headers($user))->assertOk();
 
         $this->assertTrue($user->fresh()->last_seen_at->gt(now()->subMinute()));
+    }
+
+    public function test_the_button_shows_only_for_people_who_get_messages(): void
+    {
+        $aram = $this->user('Aram');
+        $boss = $this->user('Boss');
+        $status = fn (User $u) => $this->getJson('/api/telegram/status', $this->headers($u))->json('available');
+
+        $this->assertFalse($status($aram));
+        $this->assertFalse($status($boss));
+
+        $this->entry->update(['inactivity_days' => 2, 'inactivity_responsible_id' => $boss->id]);
+        $this->assertTrue($status($aram));
+        $this->assertTrue($status($boss));
+
+        // 0 on the user switches the reminders off for them.
+        $aram->update(['inactivity_days' => 0]);
+        $this->assertFalse($status($aram));
     }
 
     public function test_start_with_the_link_token_connects_the_chat(): void
