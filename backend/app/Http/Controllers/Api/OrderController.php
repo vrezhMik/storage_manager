@@ -286,6 +286,17 @@ class OrderController extends Controller
         ]));
     }
 
+    // ?month=YYYY-MM: the head's monthly summary data (sales, cost, customers, receipts) in one answer.
+    public function monthlyReport(Request $request): Response
+    {
+        $month = (string) $request->query('month', '');
+        if (! preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {
+            return response()->json(['message' => 'Invalid month, expected YYYY-MM'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        return $this->proxy($request, 'monthly report', $this->withUserStore($request, ['Month' => $month]));
+    }
+
     // Suppliers that delivered to the user's store in the last year.
     public function supplierList(Request $request): Response
     {
@@ -475,6 +486,7 @@ class OrderController extends Controller
             'retail suppliers' => $dbEntry->api_retail_suppliers,
             'supplier list' => $dbEntry->api_supplier_list,
             'supplier order' => $dbEntry->api_supplier_order,
+            'monthly report' => $dbEntry->api_monthly_report,
             default => $dbEntry->api_get_orders,
         };
 

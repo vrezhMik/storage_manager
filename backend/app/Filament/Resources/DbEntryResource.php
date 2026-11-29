@@ -113,6 +113,10 @@ class DbEntryResource extends Resource
                 ->label('API: Supplier Order')
                 ->helperText('Supplier (partner code), Days and the user\'s Store are filled in, e.g. http://host:port/terminal/hs/Eportal/SupplierOrder')
                 ->maxLength(255),
+            Forms\Components\TextInput::make('api_monthly_report')
+                ->label('API: Monthly Report')
+                ->helperText('Month (YYYY-MM) and the user\'s Store are filled in, e.g. http://host:port/terminal/hs/Eportal/MonthlyReport. Empty = the summary is built from the other reports.')
+                ->maxLength(255),
             Forms\Components\TextInput::make('catalog_url')
                 ->label('Catalog site (WooCommerce)')
                 ->helperText('The company\'s shop site, e.g. https://shinmall.am. Groups, names, prices and pictures for the Sales product picker come from it; each product\'s SKU must be its 1C code.')

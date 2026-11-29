@@ -33,6 +33,7 @@ class DbEntry extends Model
         'api_retail_suppliers',
         'api_supplier_list',
         'api_supplier_order',
+        'api_monthly_report',
         'inactivity_days',
         'inactivity_responsible_id',
         'allowed_ips',

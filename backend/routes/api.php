@@ -67,6 +67,7 @@ Route::middleware(['auth.jwt', 'section:reports'])->get('overdue-debts', [OrderC
 Route::middleware(['auth.jwt', 'section:reports'])->get('sales-monthly', [OrderController::class, 'salesMonthly']);
 Route::middleware(['auth.jwt', 'section:retail'])->get('retail-plan', [OrderController::class, 'retailPlan']);
 Route::middleware(['auth.jwt', 'section:retail'])->get('retail-suppliers', [OrderController::class, 'retailSuppliers']);
+Route::middleware(['auth.jwt', 'section:dashboard'])->get('monthly-report', [OrderController::class, 'monthlyReport']);
 Route::middleware(['auth.jwt', 'section:supplier_order'])->get('supplier-list', [OrderController::class, 'supplierList']);
 Route::middleware(['auth.jwt', 'section:supplier_order'])->get('supplier-order', [OrderController::class, 'supplierOrder']);
 Route::middleware(['auth.jwt', 'section:sales'])->prefix('sales')->group(function (): void {
