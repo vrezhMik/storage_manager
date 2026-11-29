@@ -35,6 +35,9 @@ class DbEntryResource extends Resource
                 ->label('Name')
                 ->required()
                 ->maxLength(255),
+            Forms\Components\Toggle::make('is_demo')
+                ->label('Դեմո ռեժիմ (ցուցադրման համար)')
+                ->helperText('1C-ին ոչինչ չի ուղարկվում. տերմինալը ցույց է տալիս հորինված տվյալներ բոլոր բաժիններում։ API դաշտերում կարող եք գրել ցանկացած տեքստ, օրինակ demo։'),
             Forms\Components\TextInput::make('username')
                 ->label('Username')
                 ->required()
@@ -116,6 +119,14 @@ class DbEntryResource extends Resource
             Forms\Components\TextInput::make('api_monthly_report')
                 ->label('API: Monthly Report')
                 ->helperText('Month (YYYY-MM) and the user\'s Store are filled in, e.g. http://host:port/terminal/hs/Eportal/MonthlyReport. Empty = the summary is built from the other reports.')
+                ->maxLength(255),
+            Forms\Components\TextInput::make('api_cash_flow')
+                ->label('API: Cash Flow')
+                ->helperText('Cash forecast data, e.g. http://host:port/terminal/hs/Eportal/CashFlow. Customer debts by due date come from Overdue Debts.')
+                ->maxLength(255),
+            Forms\Components\TextInput::make('api_lost_sales')
+                ->label('API: Lost Sales')
+                ->helperText('Days and the user\'s Store are filled in, e.g. http://host:port/terminal/hs/Eportal/LostSales')
                 ->maxLength(255),
             Forms\Components\TextInput::make('catalog_url')
                 ->label('Catalog site (WooCommerce)')

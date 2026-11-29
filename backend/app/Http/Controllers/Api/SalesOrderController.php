@@ -90,6 +90,9 @@ class SalesOrderController extends Controller
         }
 
         $entry = $order->dbEntry;
+        if ($entry?->is_demo) {
+            return $this->record($order, true, ['status' => 'ok', 'demo' => true], 200, 'demo');
+        }
         if (! $entry || blank($entry->api_sales_order)) {
             return response()->json(['message' => 'No 1C sales order endpoint set up in the admin panel (DB entries)'], Response::HTTP_BAD_REQUEST);
         }

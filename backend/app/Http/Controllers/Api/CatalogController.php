@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\DbEntry;
 use App\Services\Catalog\WooCatalog;
+use App\Services\DemoOneC;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -76,6 +77,9 @@ class CatalogController extends Controller
         }
 
         $entry = $request->user()?->dbEntry;
+        if ($entry?->is_demo) {
+            return response()->json(DemoOneC::answer('stock', ['Codes' => implode(',', $codes)]));
+        }
         if (! $entry || blank($entry->api_stock)) {
             return response()->json(['message' => 'No stock endpoint set up in the admin panel (DB entries)'], Response::HTTP_BAD_REQUEST);
         }
@@ -90,6 +94,9 @@ class CatalogController extends Controller
     public function partners(Request $request): Response
     {
         $entry = $request->user()?->dbEntry;
+        if ($entry?->is_demo) {
+            return response()->json(DemoOneC::answer('partners', []));
+        }
         if (! $entry || blank($entry->api_partners)) {
             return response()->json(['message' => 'No partners endpoint set up in the admin panel (DB entries)'], Response::HTTP_BAD_REQUEST);
         }

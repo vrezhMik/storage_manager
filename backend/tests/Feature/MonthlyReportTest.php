@@ -24,6 +24,8 @@ class MonthlyReportTest extends TestCase
             'api_post_orders' => 'http://1c.test/orders',
             'api_post_purchases' => 'http://1c.test/purchases',
             'api_monthly_report' => 'http://1c.test/terminal/hs/Eportal/MonthlyReport',
+            'api_cash_flow' => 'http://1c.test/terminal/hs/Eportal/CashFlow',
+            'api_lost_sales' => 'http://1c.test/terminal/hs/Eportal/LostSales',
         ]);
 
         return User::create([
@@ -61,5 +63,18 @@ class MonthlyReportTest extends TestCase
         $user->update(['can_dashboard' => true]);
         $this->getJson('/api/monthly-report?month=2026-13', $this->headers($user))->assertUnprocessable();
         $this->getJson('/api/monthly-report', $this->headers($user))->assertUnprocessable();
+    }
+
+    public function test_cash_flow_and_lost_sales_go_to_their_1c_methods(): void
+    {
+        Http::fake(['1c.test/*' => Http::response(['ErrorMessage' => '200'])]);
+        $user = $this->user(true, 'Մաշտոց 12');
+
+        $this->getJson('/api/cash-flow', $this->headers($user))->assertOk();
+        $this->getJson('/api/lost-sales?days=28', $this->headers($user))->assertOk();
+        $this->getJson('/api/lost-sales?days=500', $this->headers($user))->assertUnprocessable();
+
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'CashFlow'));
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'LostSales') && (int) $r['Days'] === 28 && $r['Store'] === 'Մաշտոց 12');
     }
 }

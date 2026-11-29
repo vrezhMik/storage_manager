@@ -3,7 +3,7 @@
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import AuthGuard from "../../components/AuthGuard";
-import { API_BASE, authFetch, getUserSections } from "../../lib/auth";
+import { API_BASE, authFetch, getUserSections, isDemoUser } from "../../lib/auth";
 import { fetchDeviceReport } from "../../lib/device";
 import { extractAbcRows } from "../../reports/abc/AbcTable";
 import { extractDebtRows } from "../../reports/debts/DebtsTable";
@@ -13,6 +13,7 @@ import type { MonthlyData } from "../../reports/sales-monthly/SalesMonthlyClient
 import { formatAmount, toNumber } from "../../reports/sales/salesData";
 import type { RetailPlanData } from "../../retail/RetailClient";
 import type { Dashboard } from "../DashboardClient";
+import { demoInputs } from "./demoData";
 import { Compared, Level, ReceiptRow, ReceiptStats, Report, ReportInputs, buildReport, lastDayOf, monthName, shiftMonth } from "./monthlyReport";
 
 const cardClass = "rounded-xl border bg-card text-card-foreground shadow p-5";
@@ -283,7 +284,7 @@ function ReceiptsBlock({ receipts, hours }: { receipts: NonNullable<Report["rece
   );
 }
 
-function ReportView({ report }: { report: Report }) {
+export function ReportView({ report }: { report: Report }) {
   const r = report;
   return (
     <div className="space-y-4">
@@ -459,7 +460,9 @@ function MonthlyReportView() {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    loadInputs(month)
+    // ?demo=1: invented data for presentations, nothing asked from 1C.
+    const demo = isDemoUser();
+    (demo ? Promise.resolve(demoInputs(month)) : loadInputs(month))
       .then((res) => {
         if (cancelled) return;
         if (!res.totals) setError("Չհաջողվեց ստանալ վաճառքի տվյալները 1C-ից");

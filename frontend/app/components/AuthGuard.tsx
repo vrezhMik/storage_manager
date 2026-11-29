@@ -11,6 +11,7 @@ import {
   Section,
   getUserSections,
   storeUserSections,
+  storeUserDemo,
 } from "../lib/auth";
 
 export const SECTIONS_CHANGED_EVENT = "user-sections-changed";
@@ -31,6 +32,7 @@ const getInitialAllowed = () => {
 const syncSections = (me: any) => {
   if (!me?.sections) return;
   storeUserSections(me.sections);
+  storeUserDemo(me.demo);
   window.dispatchEvent(new Event(SECTIONS_CHANGED_EVENT));
 };
 

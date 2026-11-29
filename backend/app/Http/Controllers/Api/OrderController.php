@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\DbEntry;
+use App\Services\DemoOneC;
 use Carbon\Carbon;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
@@ -46,6 +47,11 @@ class OrderController extends Controller
             'Items.*.ItemID' => ['required', 'string'],
             'Items.*.Quantity' => ['required', 'numeric'],
         ]);
+
+        // A demo company: nothing goes to 1C, the document is "saved".
+        if ($dbEntry->is_demo) {
+            return response()->json(['status' => 'ok', 'Number' => $validated['Number'] ?? null, 'demo' => true]);
+        }
 
         $response = Http::withBasicAuth($dbEntry->username, $dbEntry->password)
             ->acceptJson()
@@ -97,6 +103,11 @@ class OrderController extends Controller
             'Items.*.Quantity' => ['required', 'numeric'],
         ]);
 
+        // A demo company: nothing goes to 1C, the document is "saved".
+        if ($dbEntry->is_demo) {
+            return response()->json(['status' => 'ok', 'Number' => $validated['Number'] ?? null, 'demo' => true]);
+        }
+
         $response = Http::withBasicAuth($dbEntry->username, $dbEntry->password)
             ->acceptJson()
             ->asJson()
@@ -130,6 +141,10 @@ class OrderController extends Controller
             return response()->json([
                 'message' => 'Barcode is required',
             ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        if ($request->user()?->dbEntry?->is_demo) {
+            return response()->json(DemoOneC::answer('price check', ['Barcode' => $barcode]));
         }
 
         $endpoint = $request->user()?->dbEntry?->api_price_check;
@@ -295,6 +310,30 @@ class OrderController extends Controller
         }
 
         return $this->proxy($request, 'monthly report', $this->withUserStore($request, ['Month' => $month]));
+    }
+
+    // Cash balances, supplier debts by due date, planned payments, expenses and retail takings for the 13-week forecast.
+    public function cashFlow(Request $request): Response
+    {
+        return $this->proxy($request, 'cash flow', []);
+    }
+
+    // Customer debts with due dates for the forecast: the Overdue Debts method as of today,
+    // reachable with the Dashboard alone.
+    public function cashFlowDebts(Request $request): Response
+    {
+        return $this->proxy($request, 'overdue debts', ['Date' => now()->format('d.m.Y')]);
+    }
+
+    // ?days=N (7..90, default 28): items that ran out, stand still or will run out, per store.
+    public function lostSales(Request $request): Response
+    {
+        $days = filter_var($request->query('days', 28), FILTER_VALIDATE_INT, ['options' => ['min_range' => 7, 'max_range' => 90]]);
+        if ($days === false) {
+            return response()->json(['message' => 'Invalid days, expected a number from 7 to 90'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        return $this->proxy($request, 'lost sales', $this->withUserStore($request, ['Days' => $days]));
     }
 
     // Suppliers that delivered to the user's store in the last year.
@@ -471,6 +510,15 @@ class OrderController extends Controller
             ], Response::HTTP_BAD_REQUEST);
         }
 
+        // A demo company gets invented data in the same shape, without 1C.
+        if ($dbEntry->is_demo) {
+            $demo = DemoOneC::answer($type, $query ?? $request->query());
+
+            return $demo === null
+                ? response()->json(['message' => 'Not available in the demo'], Response::HTTP_NOT_FOUND)
+                : response()->json($demo);
+        }
+
         $endpoint = match ($type) {
             'purchases' => $dbEntry->api_get_purchase,
             'price check' => $dbEntry->api_price_check,
@@ -487,6 +535,8 @@ class OrderController extends Controller
             'supplier list' => $dbEntry->api_supplier_list,
             'supplier order' => $dbEntry->api_supplier_order,
             'monthly report' => $dbEntry->api_monthly_report,
+            'cash flow' => $dbEntry->api_cash_flow,
+            'lost sales' => $dbEntry->api_lost_sales,
             default => $dbEntry->api_get_orders,
         };
 

@@ -5,6 +5,22 @@ export const USER_EMAIL_KEY = "user_email";
 export const USER_MANUAL_ALLOWED_KEY = "user_manual_allowed";
 export const USER_MANUAL_TEXT_ALLOWED_KEY = "user_manual_text_allowed";
 export const USER_SECTIONS_KEY = "user_sections";
+// A user of a demo company: report pages build invented data themselves.
+export const USER_DEMO_KEY = "user_demo";
+
+export function storeUserDemo(demo: unknown) {
+  if (typeof window === "undefined" || typeof demo !== "boolean") return;
+  window.localStorage.setItem(USER_DEMO_KEY, demo ? "1" : "0");
+}
+
+export function isDemoUser(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(USER_DEMO_KEY) === "1" || new URLSearchParams(window.location.search).get("demo") === "1";
+  } catch {
+    return false;
+  }
+}
 
 export type Section = "documents_in" | "documents_out" | "reports" | "price_check" | "dashboard" | "assistant" | "retail" | "sales" | "supplier_order";
 export type SectionAccess = Record<Section, boolean>;
@@ -65,6 +81,7 @@ export function storeAuthTokens(data: {
     allow_manual_items?: boolean;
     allow_manual_text_input?: boolean;
     sections?: Partial<SectionAccess>;
+    demo?: boolean;
   };
 }) {
   if (!isBrowser) return;
@@ -84,6 +101,7 @@ export function storeAuthTokens(data: {
     );
   }
   storeUserSections(data.user?.sections);
+  storeUserDemo(data.user?.demo);
 }
 
 export function clearAuthStorage() {
@@ -96,6 +114,7 @@ export function clearAuthStorage() {
     USER_MANUAL_ALLOWED_KEY,
     USER_MANUAL_TEXT_ALLOWED_KEY,
     USER_SECTIONS_KEY,
+    USER_DEMO_KEY,
   ].forEach((key) => window.localStorage.removeItem(key));
 }
 

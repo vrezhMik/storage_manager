@@ -73,7 +73,7 @@ class User extends Authenticatable implements FilamentUser
      */
     private const NETWORK_SECTIONS = ['retail', 'price_check'];
 
-    protected $appends = ['sections'];
+    protected $appends = ['sections', 'demo'];
 
     /**
      * The attributes that should be hidden for serialization.
@@ -119,6 +119,12 @@ class User extends Authenticatable implements FilamentUser
     /**
      * @return array<string, bool> section key => whether the user may open it
      */
+    // A user of a demo company: the terminal shows invented data everywhere.
+    public function getDemoAttribute(): bool
+    {
+        return (bool) $this->dbEntry?->is_demo;
+    }
+
     public function getSectionsAttribute(): array
     {
         $sections = [];

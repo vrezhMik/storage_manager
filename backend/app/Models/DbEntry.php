@@ -14,6 +14,7 @@ class DbEntry extends Model
 
     protected $fillable = [
         'name',
+        'is_demo',
         'username',
         'password',
         'api_get_purchase',
@@ -34,6 +35,8 @@ class DbEntry extends Model
         'api_supplier_list',
         'api_supplier_order',
         'api_monthly_report',
+        'api_cash_flow',
+        'api_lost_sales',
         'inactivity_days',
         'inactivity_responsible_id',
         'allowed_ips',
@@ -61,6 +64,7 @@ class DbEntry extends Model
     protected function casts(): array
     {
         return [
+            'is_demo' => 'boolean',
             'einvoice_password' => 'encrypted',
             'ehdm_cert' => 'encrypted',
             'ehdm_cert_password' => 'encrypted',

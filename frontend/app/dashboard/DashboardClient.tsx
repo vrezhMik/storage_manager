@@ -223,12 +223,26 @@ export function DashboardView({ date, onDateChange, data, loading, error }: View
                 </h2>
                 <p className="text-sm text-muted-foreground">{formatDisplayDate(date)} դրությամբ</p>
               </div>
-              <Link
-                href="/dashboard/monthly"
-                className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground shadow hover:bg-primary/90"
-              >
-                📊 Ամսական ամփոփում
-              </Link>
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href="/dashboard/monthly"
+                  className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground shadow hover:bg-primary/90"
+                >
+                  📊 Ամսական ամփոփում
+                </Link>
+                <Link
+                  href="/dashboard/cash-flow"
+                  className="rounded-md border border-input px-3 py-2 text-sm font-medium shadow-sm hover:bg-accent"
+                >
+                  💵 Դրամական հոսքեր
+                </Link>
+                <Link
+                  href="/dashboard/lost-sales"
+                  className="rounded-md border border-input px-3 py-2 text-sm font-medium shadow-sm hover:bg-accent"
+                >
+                  📦 Կորած վաճառքներ
+                </Link>
+              </div>
               <input
                 type="date"
                 value={date}
