@@ -168,6 +168,14 @@ class SupportTicket extends Model
         return $links;
     }
 
+    // Asks a customer whose problem was just solved for a Google review.
+    public static function reviewRequest(): string
+    {
+        $url = trim((string) config('services.google_review_url'));
+
+        return $url === '' ? '' : '⭐ Եթե գոհ եք մեր աշխատանքից, խնդրում ենք գնահատել մեզ Google-ում. դա շատ կօգնի մեզ՝ '.$url."\n\n";
+    }
+
     public function toPortal(bool $withResponses = false): array
     {
         $data = [

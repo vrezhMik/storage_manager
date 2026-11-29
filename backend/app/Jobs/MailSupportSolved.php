@@ -33,6 +33,7 @@ class MailSupportSolved implements ShouldQueue
         $body = 'Բարև Ձեզ, '.$customer->first_name."։\n\n"
             .'Ձեր «'.($ticket->title ?: 'Հայտ №'.$ticket->id).'» հայտը լուծված է։'."\n\n"
             .'Եթե խնդիրը կրկնվի, պարզապես գրեք հայտի տակ, և այն նորից կբացվի՝ '.$link."\n\n"
+            .SupportTicket::reviewRequest()
             ."Flexit\n+374 33 888189";
 
         Mail::raw($body, function ($message) use ($customer, $ticket) {

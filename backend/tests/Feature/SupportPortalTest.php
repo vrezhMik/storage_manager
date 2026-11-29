@@ -171,14 +171,21 @@ class SupportPortalTest extends TestCase
         $a->update(['status' => 'solved']);
         $this->assertCount(1, $this->sentMail());
         $this->assertStringContainsString('լուծված է', $this->sentMail()[0]->getOriginalMessage()->getSubject());
+        // Solved: the customer is asked for a Google review.
+        $this->assertStringContainsString('search.google.com/local/writereview', $this->sentMail()[0]->getOriginalMessage()->getTextBody());
 
-        // A reply that also marks it solved: only the reply's email.
+        // A reply that also marks it solved: only the reply's email, with the review request.
         \App\Filament\Resources\SupportTicketResource::reply(SupportTicket::find($new()), ['body' => 'Ուղղված է', 'solve' => true]);
         $this->assertCount(2, $this->sentMail());
+        $this->assertStringContainsString('Google-ում', $this->sentMail()[1]->getOriginalMessage()->getTextBody());
+
+        // A plain reply (not solved) does not ask for a review.
+        \App\Filament\Resources\SupportTicketResource::reply(SupportTicket::find($new()), ['body' => 'Ստուգում ենք']);
+        $this->assertStringNotContainsString('Google-ում', $this->sentMail()[2]->getOriginalMessage()->getTextBody());
 
         // The customer closing it themselves: no email.
         $this->postJson('/api/support/portal/tickets/'.$new().'/close', [], $this->as($token))->assertOk();
-        $this->assertCount(2, $this->sentMail());
+        $this->assertCount(3, $this->sentMail());
     }
 
     public function test_password_reset_by_email(): void

@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\SupportResponse;
+use App\Models\SupportTicket;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Mail;
@@ -34,6 +35,8 @@ class MailSupportReply implements ShouldQueue
             .'Ձեր «'.($ticket->title ?: 'Հայտ №'.$ticket->id).'» հայտին պատասխանել են.'."\n\n"
             .$response->body."\n\n"
             .'Պատասխանելու կամ պատմությունը տեսնելու համար՝ '.$link."\n\n"
+            // A reply that also closed the ticket is the only email the customer gets for it.
+            .($ticket->status === SupportTicket::STATUS_SOLVED ? SupportTicket::reviewRequest() : '')
             ."Flexit\n+374 33 888189";
 
         Mail::raw($body, function ($message) use ($customer, $ticket) {

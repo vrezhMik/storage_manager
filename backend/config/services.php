@@ -69,6 +69,10 @@ return [
         'webhook_secret' => env('TERMINAL_TELEGRAM_WEBHOOK_SECRET'),
     ],
 
+    // Google Business Profile "write a review" link, offered when a ticket is solved.
+    // Empty = no review request in the emails.
+    'google_review_url' => env('GOOGLE_REVIEW_URL', 'https://search.google.com/local/writereview?placeid=ChIJY3DpMAC9akARaOAQojxdQtE'),
+
     // The page on flexit.am that holds the support portal (links in emails).
     'support_portal' => [
         'url' => env('SUPPORT_PORTAL_URL', 'https://flexit.am/arm/1c-cragir-xndir/'),
