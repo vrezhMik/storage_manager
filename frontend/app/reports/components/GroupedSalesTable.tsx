@@ -3,6 +3,7 @@
 import { Fragment, useState } from "react";
 import { formatDisplayDate } from "./DateRangeModal";
 import ExcelButton from "../../components/ExcelButton";
+import { Hero, HeroStat, Segmented } from "../../components/PageKit";
 import MobileRows from "./MobileRows";
 import { downloadXlsx } from "../../lib/excel";
 import {
@@ -107,16 +108,77 @@ type Props = {
   title?: string;
 };
 
-// Sales pivot: group rows with + / − to show their partners, dates as columns.
+const MEDALS = ["bg-[#CFB40B] text-white", "bg-slate-300 text-slate-700", "bg-[#e2b48a] text-[#5b3412]"];
+const share = (part: number, whole: number) => (whole > 0 ? `${((part / whole) * 100).toLocaleString("ru-RU", { maximumFractionDigits: 1 })}%` : "");
+// Partners shown under an opened group before "show all".
+const PARTNERS_SHOWN = 10;
+
+// One group in the ranking; tapping it lists its partners, biggest first.
+function RankRow({ group, rank, max, whole }: { group: Group; rank: number; max: number; whole: number }) {
+  const [open, setOpen] = useState(false);
+  const [all, setAll] = useState(false);
+  const partners = [...group.partners].sort((a, b) => b.total - a.total);
+  const shown = all ? partners : partners.slice(0, PARTNERS_SHOWN);
+  return (
+    <li className="border-t border-border first:border-0">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center gap-3 py-3 text-left">
+        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${MEDALS[rank] ?? "bg-muted text-muted-foreground"}`}>{rank + 1}</span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className="truncate text-sm font-semibold text-foreground">{group.name}</span>
+            <span className="whitespace-nowrap text-sm font-bold tabular-nums text-foreground">
+              {formatAmount(group.total)}
+              <span className="ml-1.5 text-[11px] font-semibold text-muted-foreground">{share(group.total, whole)}</span>
+            </span>
+          </span>
+          <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted">
+            <span className="block h-full rounded-full bg-gradient-to-r from-[#00613C] to-[#0b8a57]" style={{ width: `${max > 0 ? Math.max(0, (group.total / max) * 100) : 0}%` }} />
+          </span>
+          <span className="mt-1 block text-xs text-muted-foreground">
+            {group.partners.length} գործընկեր <span className={`inline-block transition-transform ${open ? "rotate-90" : ""}`}>▸</span>
+          </span>
+        </span>
+      </button>
+      {open && (
+        <div className="mb-3 ml-10 rounded-xl bg-muted/50 px-3 py-1">
+          {shown.map((p) => (
+            <div key={p.name} className="flex items-baseline justify-between gap-3 border-t border-border/70 py-2 text-sm first:border-0">
+              <span className="min-w-0 break-words">{p.name}</span>
+              <span className="whitespace-nowrap tabular-nums">
+                <b>{formatAmount(p.total)}</b>
+                <span className="ml-1.5 text-[11px] text-muted-foreground">{share(p.total, group.total)}</span>
+              </span>
+            </div>
+          ))}
+          {partners.length > PARTNERS_SHOWN && (
+            <button type="button" onClick={() => setAll((v) => !v)} className="w-full py-2 text-xs font-semibold text-[#00613C]">
+              {all ? "Ցույց տալ քիչ" : `Ցույց տալ բոլորը (${partners.length})`}
+            </button>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+// Sales by group (manager, warehouse): a summary, a ranking with the partners
+// inside each group, and the pivot with dates as columns.
 export default function GroupedSalesTable({ rows, groupOf, groupHeader, title = "Վաճառք" }: Props) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [view, setView] = useState<"rank" | "dates">("rank");
 
   if (rows.length === 0) {
-    return <p className="text-sm text-muted-foreground">Տվյալներ չկան</p>;
+    return <div className="rounded-2xl border bg-card p-5 text-sm text-muted-foreground shadow-sm">Տվյալներ չկան</div>;
   }
 
   const { groups, totals, dates } = buildGroups(rows, groupOf);
   const allExpanded = groups.every((g) => expanded.has(g.name));
+  const groupLabel = groupHeader.split("/")[0].trim();
+  const ranked = [...groups].sort((a, b) => b.total - a.total);
+  const maxGroup = Math.max(0, ...groups.map((g) => g.total));
+  const partnerCount = new Set(groups.flatMap((g) => g.partners.map((p) => p.name))).size;
+  const average = dates.length ? totals.total / dates.length : 0;
+  const best = ranked[0];
 
   const toggle = (name: string) =>
     setExpanded((prev) => {
@@ -155,103 +217,137 @@ export default function GroupedSalesTable({ rows, groupOf, groupHeader, title = 
   };
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm text-muted-foreground">Վաճառք</span>
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setExpanded(allExpanded ? new Set() : new Set(groups.map((g) => g.name)))}
-            className="hidden md:inline text-xs font-medium text-primary hover:underline"
-          >
-            {allExpanded ? "Փակել բոլորը" : "Բացել բոլորը"}
-          </button>
-          <ExcelButton onExport={exportExcel} />
+    <div className="space-y-3.5">
+      <Hero>
+        <div className="grid gap-4 md:grid-cols-[1.3fr,1fr]">
+          <div>
+            <div className="text-sm opacity-80">Վաճառք ժամանակահատվածում</div>
+            <div className="mt-1 text-[38px] font-extrabold leading-tight tracking-tight tabular-nums md:text-5xl">{formatAmount(totals.total)}</div>
+            {best && (
+              <div className="mt-2.5 inline-flex max-w-full rounded-full bg-white/15 px-3 py-1 text-[13px] font-semibold">
+                <span className="truncate">
+                  🏆 {best.name} · {share(best.total, totals.total)}
+                </span>
+              </div>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <HeroStat label="Միջին օրական" value={formatAmount(Math.round(average))} note={`${dates.length} օր վաճառքով`} />
+            <HeroStat label={`${groupLabel}ներ`} value={groups.length} note={`${partnerCount} գործընկեր`} />
+          </div>
         </div>
-      </div>
-      <div className="md:hidden">
-        <MobileRows
-          rows={groups.map((g) => ({
-            key: g.name,
-            title: g.name,
-            value: formatAmount(g.total),
-            details: perDate(g),
-            children: g.partners.map((p) => ({ key: `${g.name}::${p.name}`, title: p.name, value: formatAmount(p.total), details: perDate(p) })),
-          }))}
-          total={{ key: "total", title: "Ընդամենը", value: formatAmount(totals.total), details: perDate(totals) }}
-        />
-      </div>
-      <div className="hidden md:block overflow-x-auto -mx-6 px-6">
-        <table className="min-w-full border-collapse">
-          <thead>
-            <tr>
-              <th rowSpan={2} className={`${thClass} ${stickyClass}`}>
-                {groupHeader}
-              </th>
-              <th colSpan={dates.length} className={`${thClass} text-center`}>
-                Ամսաթիվ
-              </th>
-              <th rowSpan={2} className={`${thClass} text-right`}>
-                Ընդամենը
-              </th>
-            </tr>
-            <tr>
-              {dates.map((date) => (
-                <th key={date} className={`${thClass} text-right`}>
-                  {formatDisplayDate(date)}
-                </th>
+      </Hero>
+
+      <div className="rounded-2xl border bg-card p-4 text-card-foreground shadow-sm sm:p-5">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <Segmented
+            options={[
+              { value: "rank", label: "🏆 Վարկանիշ" },
+              { value: "dates", label: "📅 Ըստ օրերի" },
+            ]}
+            value={view}
+            onChange={setView}
+          />
+          <div className="flex items-center gap-3">
+            {view === "dates" && (
+              <button
+                type="button"
+                onClick={() => setExpanded(allExpanded ? new Set() : new Set(groups.map((g) => g.name)))}
+                className="hidden text-xs font-semibold text-[#00613C] hover:underline md:inline"
+              >
+                {allExpanded ? "Փակել բոլորը" : "Բացել բոլորը"}
+              </button>
+            )}
+            <ExcelButton onExport={exportExcel} />
+          </div>
+        </div>
+
+        {view === "rank" ? (
+          <>
+            <p className="text-xs text-muted-foreground">Սեղմեք տողի վրա՝ գործընկերներին տեսնելու համար</p>
+            <ol className="mt-1">
+              {ranked.map((g, i) => (
+                <RankRow key={g.name} group={g} rank={i} max={maxGroup} whole={totals.total} />
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            {groups.map((group) => {
-              const isOpen = expanded.has(group.name);
-              return (
-                <Fragment key={group.name}>
-                  <tr className="bg-muted/30">
-                    <th
-                      scope="row"
-                      className={`${thClass} ${stickyClass} bg-muted text-foreground font-semibold max-w-[14rem] whitespace-normal`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => toggle(group.name)}
-                        aria-expanded={isOpen}
-                        className="inline-flex items-center gap-2 text-left"
-                      >
-                        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-input bg-background text-sm leading-none">
-                          {isOpen ? "−" : "+"}
-                        </span>
-                        {group.name}
-                      </button>
+            </ol>
+          </>
+        ) : (
+          <>
+            <div className="md:hidden">
+              <MobileRows
+                rows={groups.map((g) => ({
+                  key: g.name,
+                  title: g.name,
+                  value: formatAmount(g.total),
+                  details: perDate(g),
+                  children: g.partners.map((p) => ({ key: `${g.name}::${p.name}`, title: p.name, value: formatAmount(p.total), details: perDate(p) })),
+                }))}
+                total={{ key: "total", title: "Ընդամենը", value: formatAmount(totals.total), details: perDate(totals) }}
+              />
+            </div>
+            <div className="-mx-4 hidden overflow-x-auto px-4 sm:-mx-5 sm:px-5 md:block">
+              <table className="min-w-full border-collapse">
+                <thead>
+                  <tr>
+                    <th rowSpan={2} className={`${thClass} ${stickyClass}`}>
+                      {groupHeader}
                     </th>
-                    <AmountCells amounts={group} dates={dates} bold />
+                    <th colSpan={dates.length} className={`${thClass} text-center`}>
+                      Ամսաթիվ
+                    </th>
+                    <th rowSpan={2} className={`${thClass} text-right`}>
+                      Ընդամենը
+                    </th>
                   </tr>
-                  {isOpen &&
-                    group.partners.map((partner) => (
-                      <tr key={`${group.name}::${partner.name}`}>
-                        <th
-                          scope="row"
-                          className={`${thClass} ${stickyClass} pl-10 text-foreground font-normal max-w-[14rem] whitespace-normal`}
-                        >
-                          {partner.name}
-                        </th>
-                        <AmountCells amounts={partner} dates={dates} />
-                      </tr>
+                  <tr>
+                    {dates.map((date) => (
+                      <th key={date} className={`${thClass} text-right`}>
+                        {formatDisplayDate(date)}
+                      </th>
                     ))}
-                </Fragment>
-              );
-            })}
-          </tbody>
-          <tfoot>
-            <tr className="bg-muted/50">
-              <th scope="row" className={`${thClass} ${stickyClass} bg-muted text-foreground`}>
-                Ընդամենը
-              </th>
-              <AmountCells amounts={totals} dates={dates} bold />
-            </tr>
-          </tfoot>
-        </table>
+                  </tr>
+                </thead>
+                <tbody>
+                  {groups.map((group) => {
+                    const isOpen = expanded.has(group.name);
+                    return (
+                      <Fragment key={group.name}>
+                        <tr className="bg-muted/30">
+                          <th scope="row" className={`${thClass} ${stickyClass} max-w-[14rem] whitespace-normal bg-muted font-semibold text-foreground`}>
+                            <button type="button" onClick={() => toggle(group.name)} aria-expanded={isOpen} className="inline-flex items-center gap-2 text-left">
+                              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-input bg-background text-sm leading-none">
+                                {isOpen ? "−" : "+"}
+                              </span>
+                              {group.name}
+                            </button>
+                          </th>
+                          <AmountCells amounts={group} dates={dates} bold />
+                        </tr>
+                        {isOpen &&
+                          group.partners.map((partner) => (
+                            <tr key={`${group.name}::${partner.name}`}>
+                              <th scope="row" className={`${thClass} ${stickyClass} max-w-[14rem] whitespace-normal pl-10 font-normal text-foreground`}>
+                                {partner.name}
+                              </th>
+                              <AmountCells amounts={partner} dates={dates} />
+                            </tr>
+                          ))}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="bg-muted/50">
+                    <th scope="row" className={`${thClass} ${stickyClass} bg-muted text-foreground`}>
+                      Ընդամենը
+                    </th>
+                    <AmountCells amounts={totals} dates={dates} bold />
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

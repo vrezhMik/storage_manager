@@ -27,6 +27,8 @@ type Props<T> = {
   renderRows: (rows: T[], range: DateRange) => ReactNode;
   // API path under API_BASE, e.g. "sales".
   apiPath: string;
+  // The rows bring their own cards, so they are not put in one.
+  bare?: boolean;
 };
 
 // Shared shell for reports built on the Sales API: date range in the URL,
@@ -36,6 +38,7 @@ export default function SalesReportPage<T>({
   hrefFor,
   renderRows,
   apiPath,
+  bare,
   extractRows,
 }: Props<T>) {
   const router = useRouter();
@@ -114,7 +117,9 @@ export default function SalesReportPage<T>({
           />
           <PresetChips value={range} onPick={handleSubmit} />
 
-          {range && (
+          {range && bare && rows && !loading && !error ? (
+            renderRows(rows, range)
+          ) : range ? (
             <div className="rounded-2xl border bg-card p-4 text-card-foreground shadow-sm sm:p-5">
               {loading ? (
                 <div className="space-y-2.5">
@@ -128,7 +133,7 @@ export default function SalesReportPage<T>({
                 rows && range ? renderRows(rows, range) : <ResultView value={data} />
               ) : null}
             </div>
-          )}
+          ) : null}
         </main>
       </div>
       <DateRangeModal

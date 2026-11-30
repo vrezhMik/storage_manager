@@ -10,6 +10,7 @@ export default function SalesPageClient() {
     <SalesReportPage
       title="Վաճառք ըստ մենեջերների"
       apiPath="sales"
+      bare
       extractRows={extractSaleRows}
       hrefFor={salesHref}
       renderRows={(rows) => (

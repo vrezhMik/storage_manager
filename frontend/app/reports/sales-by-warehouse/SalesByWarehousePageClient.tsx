@@ -10,6 +10,7 @@ export default function SalesByWarehousePageClient() {
     <SalesReportPage
       title="Վաճառք ըստ պահեստների"
       apiPath="sales-by-warehouse"
+      bare
       extractRows={extractSaleRows}
       hrefFor={salesByWarehouseHref}
       renderRows={(rows) => (
