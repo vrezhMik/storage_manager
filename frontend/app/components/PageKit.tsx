@@ -110,7 +110,7 @@ export function Segmented<T extends string | number>({ options, value, onChange,
           disabled={disabled}
           onClick={() => onChange(o.value)}
           className={`rounded-xl px-3 py-1.5 text-sm font-semibold transition disabled:opacity-60 ${
-            value === o.value ? "bg-background text-[#00613C] shadow" : "text-muted-foreground hover:text-foreground"
+            value === o.value ? "bg-white text-[#00613C] shadow" : "text-muted-foreground hover:text-foreground"
           }`}
         >
           {o.label}

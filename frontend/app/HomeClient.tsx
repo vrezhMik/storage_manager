@@ -165,61 +165,24 @@ function TileLink({ tile, big, note }: { tile: Tile; big?: boolean; note?: strin
   );
 }
 
-// The Flexik assistant, kept at the top: the question opens the assistant with its answer.
+// The Flexik assistant, kept at the top as one small row that opens the assistant.
 function FlexikCard({ dataQuestions }: { dataQuestions: boolean }) {
-  const router = useRouter();
-  const [question, setQuestion] = useState("");
-  const quick = dataQuestions
-    ? ["Ո՞վ է այս ամիս ամենաշատը վաճառել", "Ժամկետանց պարտքերը ըստ հաճախորդների", "Ո՞ր հաճախորդներն են 30 օր չեն գնել"]
-    : ["Ինչպե՞ս ձևակերպել ապրանքի վերադարձը", "Որտե՞ղ տեսնել մնացորդները ըստ պահեստների"];
-  const ask = (text: string) => {
-    const q = text.trim();
-    if (q.length < 3) return;
-    router.push(`/assistant?q=${encodeURIComponent(q)}` as Route);
-  };
   return (
-    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#023a23] via-[#00613C] to-[#0b8a57] p-4 text-white shadow-sm sm:p-5">
-      <div className="pointer-events-none absolute -right-6 -top-6 h-28 w-28 rounded-full bg-[#CFB40B]/20 blur-2xl" />
-      <div className="relative flex items-center gap-2.5">
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/90 shadow-sm">
-          <FlexikAvatar size={46} />
-        </span>
-        <div>
-          <div className="text-base font-bold leading-tight">Բարև, ես Flexik-ն եմ 👋 Ինչո՞վ օգնեմ</div>
-          <div className="text-xs opacity-80">{dataQuestions ? "Վաճառք, պարտքեր, հաճախորդներ կամ ինչպես անել 1C-ում" : "Ինչպես անել 1C-ում և տերմինալում"}</div>
-        </div>
-      </div>
-      <form
-        className="relative mt-3 flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          ask(question);
-        }}
-      >
-        <input
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          maxLength={1000}
-          placeholder="Գրեք ձեր հարցը հայերեն…"
-          className="min-w-0 flex-1 rounded-2xl border-0 bg-white px-4 py-3 text-[15px] text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-[#CFB40B]"
-        />
-        <button
-          type="submit"
-          disabled={question.trim().length < 3}
-          aria-label="Հարցնել"
-          className="flex w-12 shrink-0 items-center justify-center rounded-2xl bg-[#CFB40B] text-lg font-bold text-[#023a23] shadow disabled:opacity-60"
-        >
-          ➜
-        </button>
-      </form>
-      <div className="relative mt-2.5 flex flex-wrap gap-1.5">
-        {quick.map((q) => (
-          <button key={q} type="button" onClick={() => ask(q)} className="rounded-full bg-white/15 px-3 py-1.5 text-left text-xs font-medium hover:bg-white/25">
-            {q}
-          </button>
-        ))}
-      </div>
-    </div>
+    <Link
+      href="/assistant"
+      className="group relative flex items-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-br from-[#023a23] via-[#00613C] to-[#0b8a57] py-2.5 pl-2.5 pr-4 text-white shadow-sm transition active:scale-[0.99] hover:shadow-md"
+    >
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/90">
+        <FlexikAvatar size={40} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-bold leading-tight">Հարցրեք Flexik-ին</span>
+        <span className="block truncate text-xs opacity-80">{dataQuestions ? "Վաճառք, պարտքեր կամ ինչպես անել 1C-ում" : "Ինչպես անել 1C-ում և տերմինալում"}</span>
+      </span>
+      <span className="text-xl text-[#f3df6a] transition-transform group-hover:translate-x-0.5" aria-hidden>
+        ›
+      </span>
+    </Link>
   );
 }
 

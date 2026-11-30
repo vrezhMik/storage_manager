@@ -282,7 +282,7 @@ export function AssistantView({
                 rows={3}
                 maxLength={1000}
                 placeholder="Օրինակ՝ ինչպե՞ս նայել վաճառքի հաշվետվությունը ըստ գործընկերների"
-                className="w-full resize-y rounded-2xl border-0 bg-white px-4 py-3 text-[15px] text-foreground shadow-sm outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-[#CFB40B]"
+                className="w-full resize-y rounded-2xl border-0 bg-white px-4 py-3 text-[15px] font-medium text-slate-900 caret-[#00613C] shadow-sm outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-[#CFB40B]"
               />
               <div className="flex items-center justify-between gap-3">
                 {templates && templates.length > 0 && onTemplate ? (
@@ -307,7 +307,7 @@ export function AssistantView({
               </div>
             </form>
             {showTemplates && templates && onTemplate && (
-              <div className="relative grid gap-3 rounded-2xl bg-white p-3 text-foreground sm:grid-cols-2">
+              <div className="relative grid gap-3 rounded-2xl bg-white p-3 text-slate-900 sm:grid-cols-2">
                 {templates.map((group) => (
                   <div key={group.title} className="space-y-1.5">
                     <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.title}</div>

@@ -593,7 +593,7 @@ export default function PriceCheckClient() {
                 aria-selected={tab === key}
                 onClick={() => setTab(key)}
                 className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold transition ${
-                  tab === key ? "bg-background text-[#00613C] shadow" : "text-muted-foreground"
+                  tab === key ? "bg-white text-[#00613C] shadow" : "text-muted-foreground"
                 }`}
               >
                 <Icon className="h-4 w-4" />
