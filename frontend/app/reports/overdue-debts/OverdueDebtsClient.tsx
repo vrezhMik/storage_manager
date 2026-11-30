@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import AuthGuard from "../../components/AuthGuard";
 import { API_BASE, authFetch } from "../../lib/auth";
@@ -57,7 +58,7 @@ const daysClass = (days: number) => {
 const percent = (part: number, whole: number) =>
   whole > 0 ? `${((part / whole) * 100).toLocaleString("ru-RU", { maximumFractionDigits: 1 })}%` : "—";
 
-const cardClass = "rounded-xl border bg-card text-card-foreground shadow p-5";
+const cardClass = "rounded-2xl border bg-card text-card-foreground shadow-sm p-4 sm:p-5";
 
 // Phone cards: days late, total debt and overdue share under the name.
 const overdueMetrics = (b: Balance) => [
@@ -281,7 +282,10 @@ export function OverdueDebtsView({ date, onDateChange, data, loading, error }: V
         <div className="space-y-4">
           <div className={`${cardClass} flex flex-wrap items-center justify-between gap-3`}>
             <div>
-              <h2 className="text-xl font-semibold text-foreground">Ժամկետանց պարտքեր</h2>
+              <div>
+              <Link href="/reports" className="text-xs font-semibold text-[#00613C] hover:underline">‹ Հաշվետվություններ</Link>
+              <h2 className="text-[22px] font-bold text-foreground">Ժամկետանց պարտքեր</h2>
+            </div>
               <p className="text-sm text-muted-foreground">{formatDisplayDate(date)} դրությամբ</p>
             </div>
             <div className="flex flex-wrap items-center gap-3">

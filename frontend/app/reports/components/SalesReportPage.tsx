@@ -5,7 +5,8 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import AuthGuard from "../../components/AuthGuard";
 import { API_BASE, authFetch } from "../../lib/auth";
-import DateRangeModal, { DateRange, formatDisplayDate } from "./DateRangeModal";
+import { PageHeader } from "../../components/PageKit";
+import DateRangeModal, { DateRange, PresetChips, formatDisplayDate } from "./DateRangeModal";
 import ResultView from "./ResultView";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -96,42 +97,38 @@ export default function SalesReportPage<T>({
   return (
     <AuthGuard section="reports">
       <div className="App">
-        <main className="container mx-auto px-4 py-6 pb-20">
-          <div className="space-y-4">
-            <div className="rounded-xl border bg-card text-card-foreground shadow p-6 flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-semibold text-foreground">{title}</h2>
-                {range && (
-                  <p className="text-sm text-muted-foreground">
-                    {formatDisplayDate(range.start)} – {formatDisplayDate(range.end)}
-                  </p>
-                )}
-              </div>
+        <main className="container mx-auto space-y-3.5 px-4 py-5 pb-20">
+          <PageHeader
+            back={{ href: "/reports", label: "Հաշվետվություններ" }}
+            title={title}
+            right={
               <button
                 type="button"
                 onClick={() => setModalOpen(true)}
-                className="inline-flex items-center justify-center rounded-md border border-input px-3 py-2 text-sm font-medium shadow-sm hover:bg-accent hover:text-accent-foreground"
+                className="inline-flex h-10 items-center gap-2 rounded-2xl border-[1.5px] border-input bg-card px-3.5 text-sm font-semibold shadow-sm hover:border-[#00613C]"
               >
-                Փոխել
+                <span aria-hidden>📅</span>
+                {range ? `${formatDisplayDate(range.start)} – ${formatDisplayDate(range.end)}` : "Ընտրել"}
               </button>
-            </div>
+            }
+          />
+          <PresetChips value={range} onPick={handleSubmit} />
 
-            {range && (
-              <div className="rounded-xl border bg-card text-card-foreground shadow p-6">
-                {loading ? (
-                  <div className="space-y-2">
-                    <div className="h-4 w-1/2 rounded bg-muted animate-pulse" />
-                    <div className="h-4 w-1/3 rounded bg-muted animate-pulse" />
-                    <div className="h-4 w-2/3 rounded bg-muted animate-pulse" />
-                  </div>
-                ) : error ? (
-                  <p className="text-sm text-red-600">{error}</p>
-                ) : data !== undefined ? (
-                  rows && range ? renderRows(rows, range) : <ResultView value={data} />
-                ) : null}
-              </div>
-            )}
-          </div>
+          {range && (
+            <div className="rounded-2xl border bg-card p-4 text-card-foreground shadow-sm sm:p-5">
+              {loading ? (
+                <div className="space-y-2.5">
+                  <div className="h-4 w-1/2 animate-pulse rounded bg-muted" />
+                  <div className="h-4 w-1/3 animate-pulse rounded bg-muted" />
+                  <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
+                </div>
+              ) : error ? (
+                <p className="text-sm text-red-600">{error}</p>
+              ) : data !== undefined ? (
+                rows && range ? renderRows(rows, range) : <ResultView value={data} />
+              ) : null}
+            </div>
+          )}
         </main>
       </div>
       <DateRangeModal

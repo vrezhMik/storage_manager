@@ -34,7 +34,7 @@ const FILTERS: { filter: Filter; label: string; test: (c: Customer) => boolean }
 ];
 
 const PAGE = 100;
-const cardClass = "rounded-xl border bg-card text-card-foreground shadow p-5";
+const cardClass = "rounded-2xl border bg-card text-card-foreground shadow-sm p-4 sm:p-5";
 const inputClass =
   "rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
 
@@ -136,7 +136,10 @@ export function CustomersView({
           <div className={`${cardClass} space-y-3`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-xl font-semibold text-foreground">Հաճախորդներ</h2>
+                <div>
+              <Link href="/reports" className="text-xs font-semibold text-[#00613C] hover:underline">‹ Հաշվետվություններ</Link>
+              <h2 className="text-[22px] font-bold text-foreground">Հաճախորդներ</h2>
+            </div>
                 {source && (
                   <p className="text-sm text-muted-foreground">
                     Վաճառքը՝ {formatDisplayDate(source.range.start)} – {formatDisplayDate(source.range.end)}

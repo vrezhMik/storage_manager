@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import AuthGuard from "../../components/AuthGuard";
 import { API_BASE, authFetch } from "../../lib/auth";
@@ -84,7 +85,7 @@ const idleClass = (days: number | null) => {
 
 const idleLabel = (days: number | null) => (days === null ? `${SEARCH_WINDOW_DAYS}+` : String(days));
 
-const cardClass = "rounded-xl border bg-card text-card-foreground shadow p-5";
+const cardClass = "rounded-2xl border bg-card text-card-foreground shadow-sm p-4 sm:p-5";
 
 type ViewProps = {
   date: string;
@@ -142,7 +143,10 @@ export function FrozenStockView({ date, days, onDateChange, onDaysChange, data, 
           <div className={`${cardClass} space-y-3`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-xl font-semibold text-foreground">Սառեցված մնացորդ</h2>
+                <div>
+              <Link href="/reports" className="text-xs font-semibold text-[#00613C] hover:underline">‹ Հաշվետվություններ</Link>
+              <h2 className="text-[22px] font-bold text-foreground">Սառեցված մնացորդ</h2>
+            </div>
                 <p className="text-sm text-muted-foreground">
                   {formatDisplayDate(date)} դրությամբ, {days} օր և ավելի չվաճառված
                 </p>

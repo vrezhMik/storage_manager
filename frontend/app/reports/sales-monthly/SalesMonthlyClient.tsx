@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import AuthGuard from "../../components/AuthGuard";
 import { API_BASE, authFetch } from "../../lib/auth";
@@ -124,7 +125,7 @@ function Change({ current, base }: { current: number; base: number }) {
   );
 }
 
-const cardClass = "rounded-xl border bg-card text-card-foreground shadow p-5";
+const cardClass = "rounded-2xl border bg-card text-card-foreground shadow-sm p-4 sm:p-5";
 const inputClass =
   "rounded-md border border-input bg-transparent px-2 py-1.5 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
 const thClass = "border border-border px-3 py-2 text-xs font-semibold text-muted-foreground whitespace-nowrap";
@@ -472,7 +473,10 @@ export function SalesMonthlyView({ mode, onModeChange, ranges, onRangesChange, d
       <main className="container mx-auto px-4 py-6 pb-20">
         <div className="space-y-4">
           <div className={`${cardClass} space-y-4`}>
-            <h2 className="text-xl font-semibold text-foreground">Վաճառքի դինամիկա</h2>
+            <div>
+              <Link href="/reports" className="text-xs font-semibold text-[#00613C] hover:underline">‹ Հաշվետվություններ</Link>
+              <h2 className="text-[22px] font-bold text-foreground">Վաճառքի դինամիկա</h2>
+            </div>
             <div role="tablist" className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
               {MODES.map((m) => (
                 <button

@@ -28,7 +28,7 @@ type Item = { name: string; qty: number; total: number; months: Set<string>; las
 
 const MONTHS = ["Հնվ", "Փտր", "Մրտ", "Ապր", "Մյս", "Հնս", "Հլս", "Օգս", "Սեպ", "Հոկ", "Նոյ", "Դեկ"];
 const monthLabel = (ym: string) => `${MONTHS[Number(ym.slice(5, 7)) - 1] ?? ""} ${ym.slice(0, 4)}`;
-const cardClass = "rounded-xl border bg-card text-card-foreground shadow p-5";
+const cardClass = "rounded-2xl border bg-card text-card-foreground shadow-sm p-4 sm:p-5";
 const ITEM_LIMIT = 30;
 
 function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
@@ -149,7 +149,7 @@ function Items({ name, source }: { name: string; source: CustomerSource }) {
             <button
               type="button"
               onClick={() => setShowAll((v) => !v)}
-              className="text-xs font-medium text-primary hover:underline"
+              className="text-xs font-semibold text-[#00613C] hover:underline"
             >
               {showAll ? `Ցույց տալ առաջին ${ITEM_LIMIT}-ը` : `Ցույց տալ բոլոր ${items.length} ապրանքները`}
             </button>
@@ -223,11 +223,11 @@ export function CardView({ name, days }: { name: string; days: number }) {
           <div className={`${cardClass} space-y-1`}>
             <Link
               href={`/reports/customers/?days=${days}` as Route}
-              className="text-xs font-medium text-primary hover:underline"
+              className="text-xs font-semibold text-[#00613C] hover:underline"
             >
-              ← Բոլոր հաճախորդները
+              ‹ Բոլոր հաճախորդները
             </Link>
-            <h2 className="text-xl font-semibold text-foreground break-words">{name}</h2>
+            <h2 className="text-[22px] font-bold text-foreground break-words">{name}</h2>
             <p className="text-sm text-muted-foreground">
               {customer ? `Մենեջեր՝ ${customer.manager} · ` : ""}վերջին {periodLabel}
               {source ? ` (${formatDisplayDate(source.range.start)} – ${formatDisplayDate(source.range.end)})` : ""}
