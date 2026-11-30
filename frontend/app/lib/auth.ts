@@ -7,6 +7,22 @@ export const USER_MANUAL_TEXT_ALLOWED_KEY = "user_manual_text_allowed";
 export const USER_SECTIONS_KEY = "user_sections";
 // A user of a demo company: report pages build invented data themselves.
 export const USER_DEMO_KEY = "user_demo";
+export const USER_NAME_KEY = "user_name";
+
+export function storeUserName(name: unknown) {
+  if (typeof window === "undefined" || typeof name !== "string" || !name.trim()) return;
+  window.localStorage.setItem(USER_NAME_KEY, name.trim());
+}
+
+// First name for the greeting on the home page.
+export function getUserFirstName(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return (window.localStorage.getItem(USER_NAME_KEY) ?? "").split(/\s+/)[0] ?? "";
+  } catch {
+    return "";
+  }
+}
 
 export function storeUserDemo(demo: unknown) {
   if (typeof window === "undefined" || typeof demo !== "boolean") return;
@@ -82,6 +98,7 @@ export function storeAuthTokens(data: {
     allow_manual_text_input?: boolean;
     sections?: Partial<SectionAccess>;
     demo?: boolean;
+    name?: string;
   };
 }) {
   if (!isBrowser) return;
@@ -102,6 +119,7 @@ export function storeAuthTokens(data: {
   }
   storeUserSections(data.user?.sections);
   storeUserDemo(data.user?.demo);
+  storeUserName(data.user?.name);
 }
 
 export function clearAuthStorage() {
@@ -115,6 +133,7 @@ export function clearAuthStorage() {
     USER_MANUAL_TEXT_ALLOWED_KEY,
     USER_SECTIONS_KEY,
     USER_DEMO_KEY,
+    USER_NAME_KEY,
   ].forEach((key) => window.localStorage.removeItem(key));
 }
 

@@ -12,6 +12,7 @@ import {
   getUserSections,
   storeUserSections,
   storeUserDemo,
+  storeUserName,
 } from "../lib/auth";
 
 export const SECTIONS_CHANGED_EVENT = "user-sections-changed";
@@ -33,6 +34,7 @@ const syncSections = (me: any) => {
   if (!me?.sections) return;
   storeUserSections(me.sections);
   storeUserDemo(me.demo);
+  storeUserName(me.name);
   window.dispatchEvent(new Event(SECTIONS_CHANGED_EVENT));
 };
 
