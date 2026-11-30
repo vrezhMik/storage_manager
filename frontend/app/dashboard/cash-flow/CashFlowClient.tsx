@@ -1,8 +1,8 @@
 "use client";
 
-import { Fragment, ReactNode, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import AuthGuard from "../../components/AuthGuard";
+import { ErrorCard, Findings, Hero, HeroStat, Loading, PageHeader, Section, Segmented } from "../../components/PageKit";
 import ExcelButton from "../../components/ExcelButton";
 import { API_BASE, authFetch, isDemoUser } from "../../lib/auth";
 import { downloadXlsx } from "../../lib/excel";
@@ -11,8 +11,6 @@ import { formatAmount } from "../../reports/sales/salesData";
 import { CashFlowData, Forecast, FlowItem, Receivable, SCENARIOS, Scenario, buildForecast } from "./cashFlow";
 import { demoCashFlow } from "./demo";
 
-const cardClass = "rounded-xl border bg-card text-card-foreground shadow p-5";
-const DOT = { bad: "bg-red-500", warn: "bg-amber-500", good: "bg-emerald-500", info: "bg-sky-500" } as const;
 const KIND: Record<FlowItem["kind"], string> = {
   customer: "Հաճախորդ",
   overdue: "Ժամկետանց պարտք",
@@ -22,16 +20,6 @@ const KIND: Record<FlowItem["kind"], string> = {
   expense: "Ծախս",
 };
 const weekLabel = (start: string) => `${start.slice(8, 10)}.${start.slice(5, 7)}`;
-
-function Kpi({ label, value, tone, children }: { label: string; value: string; tone?: string; children?: ReactNode }) {
-  return (
-    <div className={`${cardClass} space-y-1`}>
-      <div className="text-sm text-muted-foreground">{label}</div>
-      <div className={`text-2xl font-bold tabular-nums ${tone ?? "text-foreground"}`}>{value}</div>
-      <div className="text-xs text-muted-foreground">{children}</div>
-    </div>
-  );
-}
 
 // Bars: money in (up, green) and out (down, red) per week; line: balance at the week's end.
 function Chart({ f }: { f: Forecast }) {
@@ -45,23 +33,41 @@ function Chart({ f }: { f: Forecast }) {
   const yB = (v: number) => 20 + ((maxB - v) / (maxB - minB || 1)) * (H - 40);
   const points = f.weeks.map((w, i) => `${PAD + step * i + step / 2},${yB(w.closing)}`).join(" ");
   return (
-    <svg viewBox={`0 0 ${W} ${H + 24}`} className="w-full h-auto">
+    <svg viewBox={`0 0 ${W} ${H + 24}`} className="h-auto w-full">
+      <defs>
+        <linearGradient id="cf-in" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#0b8a57" />
+          <stop offset="1" stopColor="#00613C" />
+        </linearGradient>
+        <linearGradient id="cf-out" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#f87171" />
+          <stop offset="1" stopColor="#dc2626" />
+        </linearGradient>
+      </defs>
       <line x1={PAD} x2={W - PAD} y1={mid} y2={mid} stroke="currentColor" className="text-border" />
       {f.weeks.map((w, i) => {
         const x = PAD + step * i + step * 0.18;
         const bw = step * 0.64;
         return (
           <g key={w.start}>
-            <rect x={x} y={mid - barH(w.inflow)} width={bw} height={barH(w.inflow)} rx={3} className="fill-emerald-500/70" />
-            <rect x={x} y={mid} width={bw} height={barH(w.outflow)} rx={3} className="fill-red-500/60" />
+            <rect x={x} y={mid - barH(w.inflow)} width={bw} height={barH(w.inflow)} rx={5} fill="url(#cf-in)" opacity={0.85} />
+            <rect x={x} y={mid} width={bw} height={barH(w.outflow)} rx={5} fill="url(#cf-out)" opacity={0.75} />
             <text x={x + bw / 2} y={H + 18} textAnchor="middle" className="fill-muted-foreground" fontSize={12}>{weekLabel(w.start)}</text>
           </g>
         );
       })}
       <line x1={PAD} x2={W - PAD} y1={yB(0)} y2={yB(0)} stroke="#ef4444" strokeDasharray="6 5" strokeWidth={1.5} />
-      <polyline points={points} fill="none" stroke="#0f5132" strokeWidth={3} strokeLinejoin="round" />
+      <polyline points={points} fill="none" stroke="#1e40af" strokeWidth={3.5} strokeLinejoin="round" strokeLinecap="round" />
       {f.weeks.map((w, i) => (
-        <circle key={w.start} cx={PAD + step * i + step / 2} cy={yB(w.closing)} r={w.closing < 0 ? 6 : 4} className={w.closing < 0 ? "fill-red-600" : "fill-[#0f5132]"} />
+        <circle
+          key={w.start}
+          cx={PAD + step * i + step / 2}
+          cy={yB(w.closing)}
+          r={w.closing < 0 ? 7 : 5}
+          fill={w.closing < 0 ? "#dc2626" : "#fff"}
+          stroke={w.closing < 0 ? "#fff" : "#1e40af"}
+          strokeWidth={2.5}
+        />
       ))}
     </svg>
   );
@@ -87,6 +93,20 @@ const exportForecast = (f: Forecast, scenarioName: string) =>
       rows: f.weeks.flatMap((w) => w.items.map((i) => ({ cells: [weekLabel(w.start), KIND[i.kind], i.label, Math.round(i.amount)] }))),
     },
   ]);
+
+function Slider({ label, value, unit, min, max, step, onChange }: { label: string; value: number; unit: string; min: number; max: number; step: number; onChange: (v: number) => void }) {
+  return (
+    <label className="block space-y-1.5 rounded-xl bg-muted/50 p-3">
+      <div className="flex justify-between gap-2 text-sm">
+        <span>{label}</span>
+        <b className="whitespace-nowrap text-[#1e40af]">
+          {value} {unit}
+        </b>
+      </div>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-[#1e40af]" />
+    </label>
+  );
+}
 
 export function CashFlowView() {
   const demo = isDemoUser();
@@ -128,121 +148,119 @@ export function CashFlowView() {
     setScenario((s) => ({ ...s, ...patch }));
   };
   const scenarioName = preset === "custom" ? "Ձեռքով" : SCENARIOS[preset].label;
+  const scenarioKeys = Object.keys(SCENARIOS) as (keyof typeof SCENARIOS)[];
 
   return (
     <div className="App">
-      <main className="container mx-auto px-4 py-6 pb-20 space-y-4">
-        <div className={`${cardClass} space-y-4`}>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <Link href="/dashboard" className="text-xs text-primary hover:underline">← Դաշբորդ</Link>
-              <h2 className="text-xl font-semibold text-foreground">Դրամական հոսքերի կանխատեսում</h2>
-              <p className="text-sm text-muted-foreground">Հաջորդ 13 շաբաթը. կբավականացնի՞ գումարը</p>
-            </div>
-            {f && <ExcelButton onExport={() => exportForecast(f, scenarioName)} />}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {(Object.keys(SCENARIOS) as (keyof typeof SCENARIOS)[]).map((key) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => choose(key)}
-                className={`rounded-full px-3 py-1 text-sm font-medium ${preset === key ? "bg-primary text-primary-foreground shadow" : "border border-input hover:bg-accent"}`}
-              >
-                {SCENARIOS[key].label}
-              </button>
-            ))}
-            {preset === "custom" && <span className="rounded-full bg-muted px-3 py-1 text-sm">Ձեռքով</span>}
-          </div>
-          <div className="grid gap-4 md:grid-cols-3 text-sm">
-            <label className="space-y-1">
-              <div className="flex justify-between"><span>Հաճախորդները ուշացնում են</span><b>{scenario.delayDays} օր</b></div>
-              <input type="range" min={0} max={45} step={1} value={scenario.delayDays} onChange={(e) => tweak({ delayDays: Number(e.target.value) })} className="w-full accent-[#0f5132]" />
-            </label>
-            <label className="space-y-1">
-              <div className="flex justify-between"><span>Կհավաքվի պարտքերից</span><b>{scenario.collectPct}%</b></div>
-              <input type="range" min={40} max={100} step={5} value={scenario.collectPct} onChange={(e) => tweak({ collectPct: Number(e.target.value) })} className="w-full accent-[#0f5132]" />
-            </label>
-            <label className="space-y-1">
-              <div className="flex justify-between"><span>Մանրածախ հասույթ</span><b>{scenario.retailPct}%</b></div>
-              <input type="range" min={60} max={130} step={5} value={scenario.retailPct} onChange={(e) => tweak({ retailPct: Number(e.target.value) })} className="w-full accent-[#0f5132]" />
-            </label>
-          </div>
-        </div>
+      <main className="container mx-auto max-w-5xl space-y-3.5 px-4 py-5 pb-20">
+        <PageHeader
+          back={{ href: "/dashboard", label: "Դաշբորդ" }}
+          title="Դրամական հոսքեր"
+          subtitle="Հաջորդ 13 շաբաթը. կբավականացնի՞ գումարը"
+          right={f ? <ExcelButton onExport={() => exportForecast(f, scenarioName)} /> : undefined}
+        />
 
-        {error && <div className={cardClass}><p className="text-sm text-red-600">{error}</p></div>}
-        {loading && <div className={cardClass}><p className="text-sm text-muted-foreground">Հաշվում ենք կանխատեսումը…</p></div>}
+        {error && <ErrorCard text={error} />}
+        {loading && <Loading text="Հաշվում ենք կանխատեսումը…" />}
 
         {f && !error && (
           <>
-            <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-              <Kpi label="Գումարը հիմա" value={formatAmount(f.cash)}>
-                բանկ և դրամարկղ, դրամով
-                {f.otherCurrencies.length > 0 && <div>{f.otherCurrencies.map((c) => `${formatAmount(c.amount)} ${c.currency}`).join(" · ")}</div>}
-              </Kpi>
-              <Kpi label="Ամենացածր կետը" value={formatAmount(f.lowest.balance)} tone={f.lowest.balance < 0 ? "text-red-700" : "text-foreground"}>
-                {weekLabel(f.lowest.week.start)}-ի շաբաթում
-              </Kpi>
-              <Kpi label="13 շաբաթ հետո" value={formatAmount(f.weeks[f.weeks.length - 1].closing)}>
-                մուտք {formatAmount(f.totals.inflow)} · ելք {formatAmount(f.totals.outflow)}
-              </Kpi>
-              <Kpi label="Մշտական ծախսեր" value={f.totals.monthlyExpenses ? formatAmount(f.totals.monthlyExpenses) : "—"}>ամսական, ավտոմատ գտնված</Kpi>
-            </div>
-
-            <div className={`${cardClass} space-y-2`}>
-              <h3 className="text-base font-semibold">⚠️ Ինչին ուշադրություն դարձնել</h3>
-              <ul className="space-y-2">
-                {f.findings.map((x, i) => (
-                  <li key={i} className="flex gap-3 text-sm">
-                    <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[x.level]}`} />
-                    <span>{x.text}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className={`${cardClass} space-y-2`}>
-              <div>
-                <h3 className="text-base font-semibold">Մուտքեր, ելքեր և մնացորդ ըստ շաբաթների</h3>
-                <p className="text-xs text-muted-foreground">Կանաչ՝ մուտք, կարմիր՝ ելք, գիծը՝ մնացորդը շաբաթվա վերջում, կետագիծը՝ զրո</p>
+            <Hero tone="ocean">
+              <div className="grid gap-4 md:grid-cols-[1.3fr,1fr]">
+                <div>
+                  <div className="text-sm opacity-80">Գումարը հիմա · բանկ և դրամարկղ</div>
+                  <div className="mt-1 text-[38px] font-extrabold leading-tight tracking-tight tabular-nums md:text-5xl">{formatAmount(f.cash)}</div>
+                  {f.otherCurrencies.length > 0 && (
+                    <div className="mt-1 text-sm opacity-80">{f.otherCurrencies.map((c) => `${formatAmount(c.amount)} ${c.currency}`).join(" · ")}</div>
+                  )}
+                  <div className="mt-2.5 flex flex-wrap gap-2 text-[13px] font-semibold">
+                    <span className="rounded-full bg-white/15 px-3 py-1">
+                      <b className="text-[#a7f3c9]">+{formatAmount(f.totals.inflow)}</b> մուտք
+                    </span>
+                    <span className="rounded-full bg-white/15 px-3 py-1">
+                      <b className="text-red-200">−{formatAmount(f.totals.outflow)}</b> ելք
+                    </span>
+                    {f.totals.monthlyExpenses ? <span className="rounded-full bg-white/15 px-3 py-1">ծախսեր՝ {formatAmount(f.totals.monthlyExpenses)}/ամիս</span> : null}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5 md:grid-cols-1">
+                  <HeroStat
+                    label="Ամենացածր կետը"
+                    value={formatAmount(f.lowest.balance)}
+                    note={`${weekLabel(f.lowest.week.start)}-ի շաբաթում`}
+                    tone={f.lowest.balance < 0 ? "bad" : undefined}
+                  />
+                  <HeroStat label="13 շաբաթ հետո" value={formatAmount(f.weeks[f.weeks.length - 1].closing)} note={`սցենար՝ ${scenarioName}`} />
+                </div>
               </div>
-              <Chart f={f} />
-            </div>
+            </Hero>
 
-            <div className={`${cardClass} space-y-2`}>
-              <h3 className="text-base font-semibold">Ըստ շաբաթների <span className="text-xs font-normal text-muted-foreground">(սեղմեք շաբաթի վրա՝ մանրամասների համար)</span></h3>
-              <div className="overflow-x-auto">
+            <Section title="🎛️ Սցենար" hint="Ընտրեք պատրաստը կամ փոխեք սահիչներով">
+              <Segmented
+                options={[...scenarioKeys.map((k) => ({ value: k as string, label: SCENARIOS[k].label })), ...(preset === "custom" ? [{ value: "custom", label: "Ձեռքով" }] : [])]}
+                value={preset}
+                onChange={(v) => v !== "custom" && choose(v as keyof typeof SCENARIOS)}
+              />
+              <div className="grid gap-2.5 md:grid-cols-3">
+                <Slider label="Հաճախորդները ուշացնում են" value={scenario.delayDays} unit="օր" min={0} max={45} step={1} onChange={(v) => tweak({ delayDays: v })} />
+                <Slider label="Կհավաքվի պարտքերից" value={scenario.collectPct} unit="%" min={40} max={100} step={5} onChange={(v) => tweak({ collectPct: v })} />
+                <Slider label="Մանրածախ հասույթ" value={scenario.retailPct} unit="%" min={60} max={130} step={5} onChange={(v) => tweak({ retailPct: v })} />
+              </div>
+            </Section>
+
+            <Findings items={f.findings} />
+
+            <Section
+              title="📊 Մուտքեր, ելքեր և մնացորդ ըստ շաբաթների"
+              hint="Կանաչ՝ մուտք, կարմիր՝ ելք, կապույտ գիծը՝ մնացորդը շաբաթվա վերջում, կետագիծը՝ զրո"
+            >
+              <Chart f={f} />
+            </Section>
+
+            <Section title="🗓️ Ըստ շաբաթների" hint="Սեղմեք շաբաթի վրա՝ մանրամասների համար">
+              <div className="-mx-1 overflow-x-auto">
                 <table className="min-w-full text-sm">
                   <thead>
                     <tr className="text-xs text-muted-foreground">
-                      <th className="py-1 pr-3 text-left font-medium">Շաբաթ</th>
-                      <th className="py-1 px-2 text-right font-medium">Սկզբում</th>
-                      <th className="py-1 px-2 text-right font-medium">Մուտք</th>
-                      <th className="py-1 px-2 text-right font-medium">Ելք</th>
-                      <th className="py-1 pl-2 text-right font-medium">Վերջում</th>
+                      <th className="px-1 py-1.5 pr-3 text-left font-semibold">Շաբաթ</th>
+                      <th className="px-2 py-1.5 text-right font-semibold">Սկզբում</th>
+                      <th className="px-2 py-1.5 text-right font-semibold">Մուտք</th>
+                      <th className="px-2 py-1.5 text-right font-semibold">Ելք</th>
+                      <th className="py-1.5 pl-2 pr-1 text-right font-semibold">Վերջում</th>
                     </tr>
                   </thead>
                   <tbody>
                     {f.weeks.map((w) => (
                       <Fragment key={w.start}>
-                        <tr className={`border-t cursor-pointer hover:bg-accent ${w.closing < 0 ? "bg-red-50" : ""}`} onClick={() => setOpen(open === w.index ? null : w.index)}>
-                          <td className="py-1.5 pr-3">{open === w.index ? "▾" : "▸"} {weekLabel(w.start)}</td>
-                          <td className="py-1.5 px-2 text-right tabular-nums text-muted-foreground">{formatAmount(w.opening)}</td>
-                          <td className="py-1.5 px-2 text-right tabular-nums text-emerald-700">+{formatAmount(w.inflow)}</td>
-                          <td className="py-1.5 px-2 text-right tabular-nums text-red-700">−{formatAmount(w.outflow)}</td>
-                          <td className={`py-1.5 pl-2 text-right tabular-nums font-semibold ${w.closing < 0 ? "text-red-700" : ""}`}>{formatAmount(w.closing)}</td>
+                        <tr
+                          className={`cursor-pointer border-t border-border hover:bg-accent ${w.closing < 0 ? "bg-red-50" : ""}`}
+                          onClick={() => setOpen(open === w.index ? null : w.index)}
+                        >
+                          <td className="px-1 py-2 pr-3 font-medium">
+                            <span className="text-muted-foreground">{open === w.index ? "▾" : "▸"}</span> {weekLabel(w.start)}
+                          </td>
+                          <td className="px-2 py-2 text-right tabular-nums text-muted-foreground">{formatAmount(w.opening)}</td>
+                          <td className="px-2 py-2 text-right tabular-nums text-emerald-700">+{formatAmount(w.inflow)}</td>
+                          <td className="px-2 py-2 text-right tabular-nums text-red-700">−{formatAmount(w.outflow)}</td>
+                          <td className={`py-2 pl-2 pr-1 text-right font-bold tabular-nums ${w.closing < 0 ? "text-red-700" : ""}`}>{formatAmount(w.closing)}</td>
                         </tr>
                         {open === w.index && (
                           <tr>
-                            <td colSpan={5} className="bg-muted/40 px-3 py-2">
+                            <td colSpan={5} className="rounded-xl bg-muted/50 px-3 py-2">
                               {w.items.length === 0 ? (
                                 <span className="text-xs text-muted-foreground">Շարժ չկա</span>
                               ) : (
                                 <ul className="space-y-1 text-xs">
                                   {w.items.map((i, k) => (
                                     <li key={k} className="flex justify-between gap-3">
-                                      <span className="truncate"><span className="text-muted-foreground">{KIND[i.kind]} · </span>{i.label}</span>
-                                      <span className={`tabular-nums ${i.amount > 0 ? "text-emerald-700" : "text-red-700"}`}>{i.amount > 0 ? "+" : "−"}{formatAmount(Math.abs(i.amount))}</span>
+                                      <span className="truncate">
+                                        <span className="text-muted-foreground">{KIND[i.kind]} · </span>
+                                        {i.label}
+                                      </span>
+                                      <span className={`font-semibold tabular-nums ${i.amount > 0 ? "text-emerald-700" : "text-red-700"}`}>
+                                        {i.amount > 0 ? "+" : "−"}
+                                        {formatAmount(Math.abs(i.amount))}
+                                      </span>
                                     </li>
                                   ))}
                                 </ul>
@@ -255,24 +273,25 @@ export function CashFlowView() {
                   </tbody>
                 </table>
               </div>
-            </div>
+            </Section>
 
             {f.expenses.length > 0 && (
-              <div className={`${cardClass} space-y-2`}>
-                <h3 className="text-base font-semibold">Կանոնավոր ծախսեր <span className="text-xs font-normal text-muted-foreground">(վերջին 3 ամսից)</span></h3>
-                <ul className="text-sm space-y-1">
+              <Section title="🔁 Կանոնավոր ծախսեր" hint="Վերջին 3 ամսից ավտոմատ գտնված">
+                <ul className="text-sm">
                   {f.expenses.map((e) => (
-                    <li key={e.name} className="flex justify-between gap-3">
-                      <span>{e.name} <span className="text-xs text-muted-foreground">· ամսի {e.day}-ին</span></span>
-                      <span className="tabular-nums">{formatAmount(e.monthly)}</span>
+                    <li key={e.name} className="flex justify-between gap-3 border-t border-border py-2 first:border-0">
+                      <span>
+                        {e.name} <span className="text-xs text-muted-foreground">· ամսի {e.day}-ին</span>
+                      </span>
+                      <b className="tabular-nums">{formatAmount(e.monthly)}</b>
                     </li>
                   ))}
                 </ul>
-              </div>
+              </Section>
             )}
 
             {f.warnings.length > 0 && (
-              <p className="text-xs text-muted-foreground">Որոշ տվյալներ 1C-ից չստացվեցին ({f.warnings.join("; ")})։ Կանխատեսումը կառուցված է մնացածով։</p>
+              <p className="px-1 text-xs text-muted-foreground">Որոշ տվյալներ 1C-ից չստացվեցին ({f.warnings.join("; ")})։ Կանխատեսումը կառուցված է մնացածով։</p>
             )}
           </>
         )}

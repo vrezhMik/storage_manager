@@ -1,8 +1,8 @@
 "use client";
 
 import { ReactNode, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import AuthGuard from "../../components/AuthGuard";
+import { Bar, Change, ErrorCard, Findings, Hero, HeroStat, Kpi, Loading, PageHeader, Section } from "../../components/PageKit";
 import { API_BASE, authFetch, getUserSections, isDemoUser } from "../../lib/auth";
 import { fetchDeviceReport } from "../../lib/device";
 import { extractAbcRows } from "../../reports/abc/AbcTable";
@@ -14,9 +14,8 @@ import { formatAmount, toNumber } from "../../reports/sales/salesData";
 import type { RetailPlanData } from "../../retail/RetailClient";
 import type { Dashboard } from "../DashboardClient";
 import { demoInputs } from "./demoData";
-import { Compared, Level, ReceiptRow, ReceiptStats, Report, ReportInputs, buildReport, lastDayOf, monthName, shiftMonth } from "./monthlyReport";
+import { Compared, ReceiptRow, ReceiptStats, Report, ReportInputs, buildReport, lastDayOf, monthName, shiftMonth } from "./monthlyReport";
 
-const cardClass = "rounded-xl border bg-card text-card-foreground shadow p-5";
 const pad = (n: number) => String(n).padStart(2, "0");
 const currentMonth = () => {
   const d = new Date();
@@ -109,83 +108,61 @@ async function loadInputs(month: string): Promise<ReportInputs> {
 
 const pct = (current: number, base: number | null) => (base && base > 0 ? ((current - base) / base) * 100 : null);
 
-function Change({ value, invert }: { value: number | null; invert?: boolean }) {
-  if (value === null || !Number.isFinite(value)) return <span className="text-muted-foreground">—</span>;
-  const good = invert ? value <= 0 : value >= 0;
-  return (
-    <span className={`font-semibold ${good ? "text-emerald-700" : "text-red-700"}`}>
-      {value >= 0 ? "▲" : "▼"} {Math.abs(value).toLocaleString("ru-RU", { maximumFractionDigits: 1 })}%
-    </span>
-  );
-}
-
-function Kpi({ label, value, children }: { label: string; value: string; children?: ReactNode }) {
-  return (
-    <div className={`${cardClass} space-y-1`}>
-      <div className="text-sm text-muted-foreground">{label}</div>
-      <div className="text-2xl font-bold tabular-nums text-foreground">{value}</div>
-      <div className="text-xs text-muted-foreground space-y-0.5">{children}</div>
-    </div>
-  );
-}
-
-const DOT: Record<Level, string> = { bad: "bg-red-500", warn: "bg-amber-500", good: "bg-emerald-500", info: "bg-sky-500" };
-
-function Section({ title, children, hint }: { title: string; children: ReactNode; hint?: string }) {
-  return (
-    <div className={`${cardClass} space-y-3`}>
-      <div>
-        <h3 className="text-base font-semibold text-foreground">{title}</h3>
-        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-      </div>
-      {children}
-    </div>
-  );
-}
-
 function Trend({ report }: { report: Report }) {
   const max = Math.max(1, ...report.trend.map((t) => t.value));
   const lastYear = shiftMonth(report.month, -12);
   return (
-    <div className="flex h-40 items-end gap-1">
-      {report.trend.map((t) => {
-        const current = t.month === report.month;
-        const ly = t.month === lastYear;
-        return (
-          <div key={t.month} className="flex flex-1 flex-col items-center gap-1" title={`${monthName(t.month)}: ${formatAmount(t.value)}`}>
-            <div
-              className={`w-full rounded-t ${current ? "bg-primary" : ly ? "bg-amber-400" : "bg-primary/30"}`}
-              style={{ height: `${Math.max(2, (t.value / max) * 130)}px` }}
-            />
-            <span className={`text-[10px] ${current ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{t.month.slice(5)}</span>
-          </div>
-        );
-      })}
+    <div>
+      <div className="flex h-40 items-end gap-1 sm:gap-1.5">
+        {report.trend.map((t) => {
+          const current = t.month === report.month;
+          const ly = t.month === lastYear;
+          return (
+            <div key={t.month} className="flex flex-1 flex-col items-center gap-1" title={`${monthName(t.month)}: ${formatAmount(t.value)}`}>
+              <div
+                className={`w-full rounded-t-[5px] rounded-b-sm ${
+                  current
+                    ? "bg-gradient-to-b from-[#f3df6a] to-[#CFB40B]"
+                    : ly
+                      ? "bg-gradient-to-b from-[#14a39a] to-[#0f766e]"
+                      : "bg-gradient-to-b from-[#9fd8bb] to-[#7cc6a1]"
+                }`}
+                style={{ height: `${Math.max(2, (t.value / max) * 130)}px` }}
+              />
+              <span className={`text-[10px] ${current ? "font-bold text-foreground" : "text-muted-foreground"}`}>{t.month.slice(5)}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-4 text-[11.5px] text-muted-foreground">
+        <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-[3px] bg-[#CFB40B]" />Ընտրված ամիսը</span>
+        <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-[3px] bg-[#0f766e]" />Նույն ամիսը անցյալ տարի</span>
+      </div>
     </div>
   );
 }
 
 function CompareTable({ rows, total, limit = 10, nameLabel }: { rows: Compared[]; total?: number; limit?: number; nameLabel: string }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="-mx-1 overflow-x-auto">
       <table className="min-w-full text-sm">
         <thead>
           <tr className="text-xs text-muted-foreground">
-            <th className="py-1 pr-3 text-left font-medium">{nameLabel}</th>
-            <th className="py-1 px-2 text-right font-medium">Այս ամիս</th>
-            <th className="py-1 px-2 text-right font-medium">Նախորդ</th>
-            <th className="py-1 px-2 text-right font-medium">Փոփոխ.</th>
-            {total ? <th className="py-1 pl-2 text-right font-medium">Մասնաբաժին</th> : null}
+            <th className="px-1 py-1.5 pr-3 text-left font-semibold">{nameLabel}</th>
+            <th className="px-2 py-1.5 text-right font-semibold">Այս ամիս</th>
+            <th className="px-2 py-1.5 text-right font-semibold">Նախորդ</th>
+            <th className="px-2 py-1.5 text-right font-semibold">Փոփոխ.</th>
+            {total ? <th className="py-1.5 pl-2 pr-1 text-right font-semibold">Մասնաբաժին</th> : null}
           </tr>
         </thead>
         <tbody>
           {rows.slice(0, limit).map((r) => (
-            <tr key={r.name} className="border-t">
-              <td className="py-1.5 pr-3 max-w-[16rem] truncate" title={r.name}>{r.name}</td>
-              <td className="py-1.5 px-2 text-right tabular-nums">{formatAmount(r.value)}</td>
-              <td className="py-1.5 px-2 text-right tabular-nums text-muted-foreground">{formatAmount(r.prev)}</td>
-              <td className="py-1.5 px-2 text-right text-xs"><Change value={pct(r.value, r.prev)} /></td>
-              {total ? <td className="py-1.5 pl-2 text-right tabular-nums text-muted-foreground">{((r.value / total) * 100).toFixed(1)}%</td> : null}
+            <tr key={r.name} className="border-t border-border">
+              <td className="max-w-[16rem] truncate px-1 py-2 pr-3" title={r.name}>{r.name}</td>
+              <td className="px-2 py-2 text-right font-semibold tabular-nums">{formatAmount(r.value)}</td>
+              <td className="px-2 py-2 text-right tabular-nums text-muted-foreground">{formatAmount(r.prev)}</td>
+              <td className="px-2 py-2 text-right text-xs"><Change value={pct(r.value, r.prev)} /></td>
+              {total ? <td className="py-2 pl-2 pr-1 text-right tabular-nums text-muted-foreground">{((r.value / total) * 100).toFixed(1)}%</td> : null}
             </tr>
           ))}
         </tbody>
@@ -197,16 +174,14 @@ function CompareTable({ rows, total, limit = 10, nameLabel }: { rows: Compared[]
 function Bars({ rows }: { rows: { label: string; value: number; note?: string; tone?: string }[] }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       {rows.map((r) => (
         <div key={r.label} className="text-sm">
-          <div className="flex justify-between gap-3">
+          <div className="mb-1 flex justify-between gap-3">
             <span className="truncate">{r.label}</span>
-            <span className="tabular-nums text-muted-foreground">{r.note ?? formatAmount(r.value)}</span>
+            <span className="font-semibold tabular-nums text-muted-foreground">{r.note ?? formatAmount(r.value)}</span>
           </div>
-          <div className="mt-1 h-2 rounded bg-muted">
-            <div className={`h-2 rounded ${r.tone ?? "bg-primary"}`} style={{ width: `${Math.min(100, (r.value / max) * 100)}%` }} />
-          </div>
+          <Bar share={r.value / max} tone={r.tone} />
         </div>
       ))}
     </div>
@@ -217,9 +192,9 @@ const WEEKDAYS = ["Երկ", "Երք", "Չրք", "Հնգ", "Ուրբ", "Շբթ", 
 
 function Stat({ label, value, now, prev, invert }: { label: string; value: string; now: number; prev: number | null; invert?: boolean }) {
   return (
-    <div className="rounded-lg border p-3">
+    <div className="rounded-xl bg-muted/60 p-3">
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="text-lg font-bold tabular-nums">{value}</div>
+      <div className="text-lg font-extrabold tabular-nums">{value}</div>
       <div className="text-xs"><Change value={pct(now, prev)} invert={invert} /></div>
     </div>
   );
@@ -231,7 +206,7 @@ function ReceiptsBlock({ receipts, hours }: { receipts: NonNullable<Report["rece
   const discountPct = (s: ReceiptStats) => (s.sum + s.discount > 0 ? (s.discount / (s.sum + s.discount)) * 100 : 0);
   return (
     <Section title="🧾 Կտրոններ (ՀԴՄ)" hint="Հոսք և միջին կտրոն. փոփոխությունը նախորդ ամսվա համեմատ">
-      <div className="grid gap-3 grid-cols-2 md:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-5">
         <Stat label="Կտրոններ (գնորդներ)" value={formatAmount(now.checks)} now={now.checks} prev={prev?.checks ?? null} />
         <Stat label="Միջին կտրոն" value={formatAmount(now.average)} now={now.average} prev={prev?.average ?? null} />
         <Stat label="Ապրանք մեկ կտրոնում" value={now.perCheck.toFixed(1)} now={now.perCheck} prev={prev?.perCheck ?? null} />
@@ -239,25 +214,25 @@ function ReceiptsBlock({ receipts, hours }: { receipts: NonNullable<Report["rece
         <Stat label="Վերադարձներ" value={formatAmount(now.returnsSum)} now={now.returnsSum} prev={prev?.returnsSum ?? null} invert />
       </div>
       {receipts.byStore.length > 1 && (
-        <div className="overflow-x-auto pt-2">
+        <div className="-mx-1 overflow-x-auto pt-1">
           <table className="min-w-full text-sm">
             <thead>
               <tr className="text-xs text-muted-foreground">
-                <th className="py-1 pr-3 text-left font-medium">Խանութ</th>
-                <th className="py-1 px-2 text-right font-medium">Կտրոններ</th>
-                <th className="py-1 px-2 text-right font-medium">Փոփոխ.</th>
-                <th className="py-1 px-2 text-right font-medium">Միջին կտրոն</th>
-                <th className="py-1 pl-2 text-right font-medium">Փոփոխ.</th>
+                <th className="px-1 py-1.5 pr-3 text-left font-semibold">Խանութ</th>
+                <th className="px-2 py-1.5 text-right font-semibold">Կտրոններ</th>
+                <th className="px-2 py-1.5 text-right font-semibold">Փոփոխ.</th>
+                <th className="px-2 py-1.5 text-right font-semibold">Միջին կտրոն</th>
+                <th className="py-1.5 pl-2 pr-1 text-right font-semibold">Փոփոխ.</th>
               </tr>
             </thead>
             <tbody>
               {receipts.byStore.map((s) => (
-                <tr key={s.name} className="border-t">
-                  <td className="py-1.5 pr-3 max-w-[16rem] truncate">{s.name}</td>
-                  <td className="py-1.5 px-2 text-right tabular-nums">{formatAmount(s.now.checks)}</td>
-                  <td className="py-1.5 px-2 text-right text-xs"><Change value={pct(s.now.checks, s.prev?.checks ?? null)} /></td>
-                  <td className="py-1.5 px-2 text-right tabular-nums">{formatAmount(s.now.average)}</td>
-                  <td className="py-1.5 pl-2 text-right text-xs"><Change value={pct(s.now.average, s.prev?.average ?? null)} /></td>
+                <tr key={s.name} className="border-t border-border">
+                  <td className="max-w-[16rem] truncate px-1 py-2 pr-3">{s.name}</td>
+                  <td className="px-2 py-2 text-right font-semibold tabular-nums">{formatAmount(s.now.checks)}</td>
+                  <td className="px-2 py-2 text-right text-xs"><Change value={pct(s.now.checks, s.prev?.checks ?? null)} /></td>
+                  <td className="px-2 py-2 text-right font-semibold tabular-nums">{formatAmount(s.now.average)}</td>
+                  <td className="py-2 pl-2 pr-1 text-right text-xs"><Change value={pct(s.now.average, s.prev?.average ?? null)} /></td>
                 </tr>
               ))}
             </tbody>
@@ -265,14 +240,18 @@ function ReceiptsBlock({ receipts, hours }: { receipts: NonNullable<Report["rece
         </div>
       )}
       {hours && hours.length > 0 && (
-        <div className="pt-2">
-          <div className="text-sm font-medium mb-2">Գնորդները ըստ ժամերի</div>
+        <div className="pt-1">
+          <div className="mb-2 text-sm font-semibold">Գնորդները ըստ ժամերի</div>
           <div className="flex h-28 items-end gap-1">
             {hours.map((h) => {
               const max = Math.max(...hours.map((x) => x.checks));
+              const peak = h.checks === max;
               return (
                 <div key={h.hour} className="flex flex-1 flex-col items-center gap-1" title={`${h.hour}:00 · ${h.checks} կտրոն · ${formatAmount(h.sum)}`}>
-                  <div className="w-full rounded-t bg-primary/70" style={{ height: `${Math.max(2, (h.checks / max) * 90)}px` }} />
+                  <div
+                    className={`w-full rounded-t-[4px] ${peak ? "bg-gradient-to-b from-[#f3df6a] to-[#CFB40B]" : "bg-gradient-to-b from-[#14a39a] to-[#0f766e]"}`}
+                    style={{ height: `${Math.max(2, (h.checks / max) * 90)}px` }}
+                  />
                   <span className="text-[10px] text-muted-foreground">{h.hour}</span>
                 </div>
               );
@@ -284,55 +263,69 @@ function ReceiptsBlock({ receipts, hours }: { receipts: NonNullable<Report["rece
   );
 }
 
+function NameList({ rows }: { rows: { name: string; right: ReactNode; tone?: string }[] }) {
+  return (
+    <ul className="text-sm">
+      {rows.map((r) => (
+        <li key={r.name} className="flex justify-between gap-3 border-t border-border py-2 first:border-0">
+          <span className="truncate">{r.name}</span>
+          <span className={`whitespace-nowrap tabular-nums ${r.tone ?? ""}`}>{r.right}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function ReportView({ report }: { report: Report }) {
   const r = report;
   return (
-    <div className="space-y-4">
-      <div className="grid gap-4 grid-cols-2 lg:grid-cols-3">
-        <Kpi label="Վաճառք" value={formatAmount(r.revenue)}>
-          <div>նախորդ ամսվա համեմատ <Change value={pct(r.revenue, r.revenuePrev)} /></div>
-          <div>անցյալ տարվա համեմատ <Change value={pct(r.revenue, r.revenueLastYear)} /></div>
-        </Kpi>
-        <Kpi label="Համախառն մարժա" value={r.margin ? `${r.margin.pct.toFixed(1)}%` : "—"}>
-          {r.margin ? (
-            <>
-              <div>շահույթ՝ {formatAmount(r.margin.revenue - r.margin.cost)}</div>
-              {r.margin.pctPrev !== null && <div>նախորդ ամիս՝ {r.margin.pctPrev.toFixed(1)}%</div>}
-            </>
-          ) : (
-            <div>Ինքնարժեքը հասանելի կլինի ամսվա փակումից հետո</div>
+    <div className="space-y-3.5">
+      <Hero tone="teal">
+        <div className="grid gap-4 md:grid-cols-[1.3fr,1fr]">
+          <div>
+            <div className="text-sm opacity-80">Վաճառք · {monthName(r.month)}</div>
+            <div className="mt-1 text-[38px] font-extrabold leading-tight tracking-tight tabular-nums md:text-5xl">{formatAmount(r.revenue)}</div>
+            <div className="mt-2.5 flex flex-wrap gap-2 text-[13px] font-semibold">
+              <span className="rounded-full bg-white/15 px-3 py-1">
+                <Change value={pct(r.revenue, r.revenuePrev)} light /> նախորդ ամսից
+              </span>
+              <span className="rounded-full bg-white/15 px-3 py-1">
+                <Change value={pct(r.revenue, r.revenueLastYear)} light /> անցյալ տարվանից
+              </span>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 md:grid-cols-1">
+            <HeroStat
+              label="Համախառն մարժա"
+              value={r.margin ? `${r.margin.pct.toFixed(1)}%` : "—"}
+              note={r.margin ? `շահույթ՝ ${formatAmount(r.margin.revenue - r.margin.cost)}` : "ամսվա փակումից հետո"}
+            />
+            <HeroStat label={`Կանխատեսում՝ ${monthName(shiftMonth(r.month, 1))}`} value={r.forecast ? `≈ ${formatAmount(Math.round(r.forecast))}` : "—"} note="սեզոնայնությամբ, մոտավոր" />
+          </div>
+        </div>
+      </Hero>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <Kpi label="Դեբիտորական պարտք" value={r.receivables ? formatAmount(r.receivables.end) : "—"}>
+          {r.receivables && (
+            <div>
+              ամսվա սկզբին՝ {formatAmount(r.receivables.start)} <Change value={pct(r.receivables.end, r.receivables.start)} invert />
+            </div>
           )}
         </Kpi>
-        <Kpi label="Դեբիտորական պարտք" value={r.receivables ? formatAmount(r.receivables.end) : "—"}>
-          {r.receivables && <div>ամսվա սկզբին՝ {formatAmount(r.receivables.start)} <Change value={pct(r.receivables.end, r.receivables.start)} invert /></div>}
-        </Kpi>
-        <Kpi label="Ժամկետանց պարտք" value={r.overdue ? formatAmount(r.overdue.total) : "—"}>
+        <Kpi label="Ժամկետանց պարտք" value={r.overdue ? formatAmount(r.overdue.total) : "—"} tone={r.overdue && r.overdue.total > 0 ? "text-red-700" : undefined}>
           {r.overdue?.prev !== null && r.overdue && <div>նախորդ ամսվա վերջին՝ {formatAmount(r.overdue.prev!)}</div>}
         </Kpi>
-        <Kpi label="Սառեցված ապրանք (90+ օր)" value={r.frozen ? formatAmount(r.frozen.cost) : "—"}>
-          {r.frozen && <div>{r.frozen.items} դիրք, ինքնարժեքով</div>}
-        </Kpi>
-        <Kpi label={`Կանխատեսում՝ ${monthName(shiftMonth(r.month, 1))}`} value={r.forecast ? `≈ ${formatAmount(r.forecast)}` : "—"}>
-          <div>անցյալ տարվա սեզոնայնությամբ, մոտավոր</div>
-        </Kpi>
+        <div className="col-span-2 md:col-span-1">
+          <Kpi label="Սառեցված ապրանք (90+ օր)" value={r.frozen ? formatAmount(r.frozen.cost) : "—"}>
+            {r.frozen && <div>{r.frozen.items} դիրք, ինքնարժեքով</div>}
+          </Kpi>
+        </div>
       </div>
 
-      <Section title="⚠️ Ուշադրություն դարձրեք" hint="Ավտոմատ եզրակացություններ ամսվա թվերից">
-        {r.findings.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Էական փոփոխություններ չկան 👍</p>
-        ) : (
-          <ul className="space-y-2">
-            {r.findings.map((f, i) => (
-              <li key={i} className="flex gap-3 text-sm">
-                <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[f.level]}`} />
-                <span>{f.text}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
+      <Findings title="Ուշադրություն դարձրեք" items={r.findings} empty="Էական փոփոխություններ չկան 👍" />
 
-      <Section title="Վաճառքը 13 ամսում" hint="Կանաչ՝ ընտրված ամիսը, դեղին՝ նույն ամիսը անցյալ տարի">
+      <Section title="📊 Վաճառքը 13 ամսում">
         <Trend report={r} />
       </Section>
 
@@ -344,7 +337,7 @@ export function ReportView({ report }: { report: Report }) {
 
       {r.receipts && <ReceiptsBlock receipts={r.receipts} hours={r.hours} />}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3.5 lg:grid-cols-2">
         {r.plan && r.plan.length > 0 && (
           <Section title="🎯 Պլանի կատարում">
             <Bars
@@ -352,19 +345,22 @@ export function ReportView({ report }: { report: Report }) {
                 label: p.name,
                 value: p.pct,
                 note: `${p.pct.toFixed(0)}% · ${formatAmount(p.sales)} / ${formatAmount(p.plan)}`,
-                tone: p.pct >= 100 ? "bg-emerald-500" : p.pct >= 90 ? "bg-amber-500" : "bg-red-500",
+                tone: p.pct >= 100 ? "bg-gradient-to-r from-[#00613C] to-[#0b8a57]" : p.pct >= 90 ? "bg-amber-500" : "bg-red-500",
               }))}
             />
           </Section>
         )}
         {r.weekdays && (
-          <Section title="📅 Միջին վաճառքը ըստ շաբաթվա օրերի" hint={r.bestDay ? `Լավագույն օրը՝ ${r.bestDay.date.slice(8, 10)}.${r.bestDay.date.slice(5, 7)} (${formatAmount(r.bestDay.amount)})` : undefined}>
-            <Bars rows={r.weekdays.map((w) => ({ label: WEEKDAYS[w.day], value: w.average }))} />
+          <Section
+            title="📅 Միջին վաճառքը ըստ շաբաթվա օրերի"
+            hint={r.bestDay ? `Լավագույն օրը՝ ${r.bestDay.date.slice(8, 10)}.${r.bestDay.date.slice(5, 7)} (${formatAmount(r.bestDay.amount)})` : undefined}
+          >
+            <Bars rows={r.weekdays.map((w) => ({ label: WEEKDAYS[w.day], value: w.average, tone: "bg-gradient-to-r from-[#0f766e] to-[#14a39a]" }))} />
           </Section>
         )}
         {r.frozen && r.frozen.byStore.length > 1 && (
           <Section title="🧊 Սառեցված ապրանք ըստ խանութների">
-            <Bars rows={r.frozen.byStore.slice(0, 8).map((s) => ({ label: s.name, value: s.cost, tone: "bg-sky-500" }))} />
+            <Bars rows={r.frozen.byStore.slice(0, 8).map((s) => ({ label: s.name, value: s.cost, tone: "bg-gradient-to-r from-[#1e40af] to-[#3b82f6]" }))} />
           </Section>
         )}
       </div>
@@ -372,24 +368,17 @@ export function ReportView({ report }: { report: Report }) {
       {r.customers.length > 0 && (
         <Section title="👥 Հաճախորդներ">
           <CompareTable rows={r.customers} total={r.revenue} nameLabel="Հաճախորդ" />
-          <div className="grid gap-4 md:grid-cols-2 pt-2">
-            <div>
-              <div className="text-sm font-medium">Այս ամիս չեն գնել (կանոնավորներ)</div>
+          <div className="grid gap-3 pt-1 md:grid-cols-2">
+            <div className="rounded-xl bg-muted/50 p-3">
+              <div className="text-sm font-semibold">Այս ամիս չեն գնել (կանոնավորներ)</div>
               {r.lostCustomers.length ? (
-                <ul className="mt-1 text-sm space-y-1">
-                  {r.lostCustomers.map((c) => (
-                    <li key={c.name} className="flex justify-between gap-3">
-                      <span className="truncate">{c.name}</span>
-                      <span className="tabular-nums text-muted-foreground">միջ. {formatAmount(c.average)}</span>
-                    </li>
-                  ))}
-                </ul>
+                <NameList rows={r.lostCustomers.map((c) => ({ name: c.name, right: `միջ. ${formatAmount(c.average)}`, tone: "text-muted-foreground" }))} />
               ) : (
                 <p className="mt-1 text-sm text-muted-foreground">Չկան 👍</p>
               )}
             </div>
-            <div>
-              <div className="text-sm font-medium">Նոր հաճախորդներ</div>
+            <div className="rounded-xl bg-muted/50 p-3">
+              <div className="text-sm font-semibold">Նոր հաճախորդներ</div>
               <p className="mt-1 text-sm text-muted-foreground">
                 {r.newCustomers.count ? `${r.newCustomers.count} հաճախորդ, ${formatAmount(r.newCustomers.sum)}` : "Չկան"}
               </p>
@@ -398,7 +387,7 @@ export function ReportView({ report }: { report: Report }) {
         </Section>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3.5 lg:grid-cols-2">
         {r.risingItems.length > 0 && (
           <Section title="📈 Ամենաշատն աճած ապրանքները">
             <CompareTable rows={r.risingItems} nameLabel="Ապրանք" />
@@ -413,18 +402,11 @@ export function ReportView({ report }: { report: Report }) {
 
       {r.lossItems.length > 0 && (
         <Section title="🔻 Վաճառվել է ինքնարժեքից ցածր">
-          <ul className="text-sm space-y-1">
-            {r.lossItems.map((i) => (
-              <li key={i.name} className="flex justify-between gap-3">
-                <span className="truncate">{i.name}</span>
-                <span className="tabular-nums text-red-700">−{formatAmount(i.cost - i.revenue)}</span>
-              </li>
-            ))}
-          </ul>
+          <NameList rows={r.lossItems.map((i) => ({ name: i.name, right: `−${formatAmount(i.cost - i.revenue)}`, tone: "font-semibold text-red-700" }))} />
         </Section>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3.5 lg:grid-cols-2">
         {r.managers.length > 1 && (
           <Section title="🧑‍💼 Մենեջերներ">
             <CompareTable rows={r.managers} nameLabel="Մենեջեր" />
@@ -432,19 +414,45 @@ export function ReportView({ report }: { report: Report }) {
         )}
         {r.overdue && r.overdue.top.length > 0 && (
           <Section title="⏰ Ամենամեծ ժամկետանց պարտքերը">
-            <ul className="text-sm space-y-1">
-              {r.overdue.top.map((d) => (
-                <li key={d.name} className="flex justify-between gap-3">
-                  <span className="truncate">{d.name}</span>
-                  <span className="tabular-nums">
-                    {formatAmount(d.amount)} <span className="text-xs text-muted-foreground">· {d.days} օր</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <NameList
+              rows={r.overdue.top.map((d) => ({
+                name: d.name,
+                right: (
+                  <>
+                    <b>{formatAmount(d.amount)}</b> <span className="text-xs text-muted-foreground">· {d.days} օր</span>
+                  </>
+                ),
+              }))}
+            />
           </Section>
         )}
       </div>
+    </div>
+  );
+}
+
+function MonthPicker({ month, onChange }: { month: string; onChange: (m: string) => void }) {
+  const arrow = "flex h-10 w-9 items-center justify-center text-lg text-muted-foreground hover:text-foreground disabled:opacity-30";
+  return (
+    <div className="flex items-center rounded-2xl border-[1.5px] border-input bg-card shadow-sm">
+      <button type="button" className={arrow} onClick={() => onChange(shiftMonth(month, -1))} aria-label="Նախորդ ամիսը">
+        ‹
+      </button>
+      <label className="relative flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-sm font-semibold">
+        <span aria-hidden>📅</span>
+        {monthName(month)}
+        <input
+          type="month"
+          value={month}
+          max={currentMonth()}
+          onChange={(e) => e.target.value && onChange(e.target.value)}
+          className="absolute inset-0 cursor-pointer opacity-0"
+          aria-label="Ամիս"
+        />
+      </label>
+      <button type="button" className={arrow} disabled={month >= currentMonth()} onClick={() => onChange(shiftMonth(month, 1))} aria-label="Հաջորդ ամիսը">
+        ›
+      </button>
     </div>
   );
 }
@@ -478,34 +486,17 @@ function MonthlyReportView() {
 
   return (
     <div className="App">
-      <main className="container mx-auto px-4 py-6 pb-20 space-y-4">
-        <div className={`${cardClass} flex flex-wrap items-center justify-between gap-3`}>
-          <div>
-            <Link href="/dashboard" className="text-xs text-primary hover:underline">← Դաշբորդ</Link>
-            <h2 className="text-xl font-semibold text-foreground">Ամսական ամփոփում</h2>
-            <p className="text-sm text-muted-foreground">{monthName(month)} · ղեկավարի համար</p>
-          </div>
-          <input
-            type="month"
-            value={month}
-            max={currentMonth()}
-            onChange={(e) => e.target.value && setMonth(e.target.value)}
-            className="rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm"
-            aria-label="Ամիս"
-          />
-        </div>
+      <main className="container mx-auto max-w-5xl space-y-3.5 px-4 py-5 pb-20">
+        <PageHeader
+          back={{ href: "/dashboard", label: "Դաշբորդ" }}
+          title="Ամսական ամփոփում"
+          subtitle="Ղեկավարի համար՝ ամսվա գլխավորը մեկ էջում"
+          right={<MonthPicker month={month} onChange={setMonth} />}
+        />
 
-        {error && (
-          <div className={cardClass}>
-            <p className="text-sm text-red-600">{error}</p>
-          </div>
-        )}
+        {error && <ErrorCard text={error} />}
         {loading && !report ? (
-          <div className={`${cardClass} space-y-2`}>
-            <p className="text-sm text-muted-foreground">Հավաքում ենք ամսվա տվյալները 1C-ից…</p>
-            <div className="h-4 w-1/2 rounded bg-muted animate-pulse" />
-            <div className="h-4 w-1/3 rounded bg-muted animate-pulse" />
-          </div>
+          <Loading text="Հավաքում ենք ամսվա տվյալները 1C-ից…" />
         ) : report && !error ? (
           <div className={`transition-opacity ${loading ? "opacity-60" : ""}`}>
             <ReportView report={report} />
