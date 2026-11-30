@@ -194,6 +194,7 @@ export default function HomeClient() {
   }, [sectionCount, tiles, router]);
 
   const now = new Date();
+  const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
   const dateText = `${WEEKDAYS[now.getDay()][0].toUpperCase()}${WEEKDAYS[now.getDay()].slice(1)}, ${now.getDate()} ${MONTHS[now.getMonth()]}`;
 
   const notes: Record<string, string | undefined> = {
@@ -228,27 +229,25 @@ export default function HomeClient() {
               <Kpi label="Այսօր" value={short(live.today)}>
                 {live.yesterday ? <><Change value={((live.today - live.yesterday) / live.yesterday) * 100} /> <span className="text-muted-foreground font-normal">երեկվանից</span></> : null}
               </Kpi>
-              {live.plan && (
-                <Kpi label="Պլան" value={`${live.plan.pct.toFixed(0)}%`}>
-                  <span className={live.plan.pct >= live.plan.pace - 5 ? "text-emerald-700" : "text-red-700"}>{live.plan.pct >= live.plan.pace - 5 ? "ըստ գրաֆիկի" : "հետ ենք մնում"}</span>
-                </Kpi>
-              )}
               <Kpi label="Ժամկետանց" value={live.overdue ? short(live.overdue) : "0"} />
             </div>
           )}
 
-          {!sections.dashboard && live.plan && (
+          {/* Anyone with the retail section sees the month's plan. */}
+          {sections.retail && live.plan && (
             <div className="rounded-2xl border bg-card p-4 shadow-sm">
               <div className="flex justify-between text-sm font-semibold">
                 <span>Ամսվա պլան</span>
-                <span className={live.plan.pct >= live.plan.pace - 5 ? "text-emerald-700" : "text-red-700"}>{live.plan.pct.toFixed(0)}%</span>
+                <span className={live.plan.pct >= live.plan.pace - 5 ? "text-emerald-700" : "text-red-700"}>
+                  {live.plan.pct.toFixed(0)}% · {live.plan.pct >= live.plan.pace - 5 ? "ըստ գրաֆիկի" : "հետ ենք մնում"}
+                </span>
               </div>
               <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-muted">
                 <div className="h-full rounded-full bg-gradient-to-r from-[#00613C] to-[#CFB40B]" style={{ width: `${Math.min(100, live.plan.pct)}%` }} />
               </div>
               <div className="mt-1.5 flex justify-between text-xs text-muted-foreground">
                 <span>{short(live.plan.sales)} / {short(live.plan.plan)}</span>
-                <span>{new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate()} օր մնաց</span>
+                <span>{daysLeft > 0 ? `${daysLeft} օր մնաց` : "ամսվա վերջին օրն է"}</span>
               </div>
             </div>
           )}
