@@ -9,6 +9,7 @@ export default function AbcPageClient() {
     <SalesReportPage
       title="Թոփ ապրանքներ (ABC)"
       apiPath="abc"
+      bare
       extractRows={extractAbcRows}
       hrefFor={abcHref}
       renderRows={(rows, range) => <AbcTable rows={rows} range={range} />}

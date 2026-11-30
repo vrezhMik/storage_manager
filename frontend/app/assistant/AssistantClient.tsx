@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import AuthGuard from "../components/AuthGuard";
+import FlexikAvatar, { FlexikSays } from "../components/FlexikAvatar";
 import { API_BASE, authFetch, getUserSections } from "../lib/auth";
 import DataAnswerCard from "./DataAnswerCard";
 import { answerDataQuestion, DataAnswer } from "./dataAnswers";
@@ -79,7 +80,7 @@ const DATA_EXAMPLES = [
   "Ժամկետանց պարտքերը ըստ հաճախորդների",
 ];
 
-const cardClass = "rounded-xl border bg-card text-card-foreground shadow p-5";
+const cardClass = "rounded-2xl border bg-card text-card-foreground shadow-sm p-4 sm:p-5";
 const COLLAPSED_CHARS = 420;
 // Pictures shown before "Read all" is pressed.
 const SNIPPET_IMAGES = 2;
@@ -175,25 +176,19 @@ function Results({ response }: { response: AssistantResponse }) {
   return (
     <div className="space-y-3">
       {relevant.length === 0 ? (
-        <div className={`${cardClass} space-y-2`}>
-          <p className="text-sm text-foreground">Ձեր հարցի պատասխանը բազայում չգտնվեց։</p>
-          <p className="text-sm text-muted-foreground">
-            Փորձեք ձևակերպել այլ կերպ, կամ ադմինկայում ավելացրեք համապատասխան ուղեցույց։
-          </p>
+        <FlexikSays>
+          <p>Ցավոք, այս հարցի պատասխանը բազայում չգտա 😕</p>
+          <p className="mt-1 text-muted-foreground">Փորձեք ձևակերպել այլ կերպ, կամ ադմինկայում ավելացրեք համապատասխան ուղեցույց։</p>
           {weak.length > 0 && !showWeak && (
-            <button
-              type="button"
-              onClick={() => setShowWeak(true)}
-              className="text-xs font-medium text-primary hover:underline"
-            >
+            <button type="button" onClick={() => setShowWeak(true)} className="mt-1 text-xs font-semibold text-primary hover:underline">
               Ցույց տալ մոտավոր արդյունքները ({weak.length})
             </button>
           )}
-        </div>
+        </FlexikSays>
       ) : (
-        <p className="text-sm text-muted-foreground">
-          Ամենահամապատասխան հատվածները «{response.question}» հարցի համար.
-        </p>
+        <FlexikSays mood="happy">
+          Ահա ամենահամապատասխան հատվածները «{response.question}» հարցի համար 👇
+        </FlexikSays>
       )}
       {shown.map((result, idx) => (
         <ResultCard key={`${result.source.id}-${idx}`} result={result} rank={idx + 1} />
@@ -223,6 +218,8 @@ type ViewProps = {
   // Ready data questions ("Choose a question"); hidden without report access.
   templates?: TemplateGroup[];
   onTemplate?: (template: QuestionTemplate) => void;
+  // A question brought from the home page.
+  initialQuestion?: string;
 };
 
 // Presentation only, so it can be rendered without the API.
@@ -237,8 +234,9 @@ export function AssistantView({
   examples = EXAMPLES,
   templates,
   onTemplate,
+  initialQuestion = "",
 }: ViewProps) {
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useState(initialQuestion);
   const [showTemplates, setShowTemplates] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -251,12 +249,21 @@ export function AssistantView({
 
   return (
     <div className="App">
-      <main className="container mx-auto px-4 py-6 pb-20">
-        <div className="space-y-4">
-          <div className={`${cardClass} space-y-3`}>
-            <h2 className="text-xl font-semibold text-foreground">Flexik օգնական</h2>
+      <main className="container mx-auto max-w-3xl px-4 py-5 pb-20">
+        <div className="space-y-3.5">
+          <div className="relative space-y-3 overflow-hidden rounded-3xl bg-gradient-to-br from-[#023a23] via-[#00613C] to-[#0b8a57] p-4 text-white shadow-sm sm:p-5">
+            <div className="pointer-events-none absolute -right-6 -top-6 h-28 w-28 rounded-full bg-[#CFB40B]/20 blur-2xl" />
+            <div className="relative flex items-center gap-2.5">
+              <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/90 shadow-sm">
+                <FlexikAvatar size={54} mood={loading ? "thinking" : response || dataAnswer ? "happy" : "idle"} />
+              </span>
+              <div>
+                <h2 className="text-xl font-bold leading-tight">Flexik օգնական</h2>
+                <p className="text-xs opacity-80">Բարև 👋 Հարցրեք հայերեն՝ թվերի կամ 1C-ում աշխատելու մասին</p>
+              </div>
+            </div>
             <form
-              className="space-y-2"
+              className="relative space-y-2"
               onSubmit={(e) => {
                 e.preventDefault();
                 submit(question);
@@ -275,7 +282,7 @@ export function AssistantView({
                 rows={3}
                 maxLength={1000}
                 placeholder="Օրինակ՝ ինչպե՞ս նայել վաճառքի հաշվետվությունը ըստ գործընկերների"
-                className="w-full resize-y rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="w-full resize-y rounded-2xl border-0 bg-white px-4 py-3 text-[15px] text-foreground shadow-sm outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-[#CFB40B]"
               />
               <div className="flex items-center justify-between gap-3">
                 {templates && templates.length > 0 && onTemplate ? (
@@ -283,24 +290,24 @@ export function AssistantView({
                     type="button"
                     onClick={() => setShowTemplates((v) => !v)}
                     aria-expanded={showTemplates}
-                    className="inline-flex items-center gap-1 rounded-md border border-input px-3 py-2 text-sm font-medium hover:bg-accent"
+                    className="inline-flex items-center gap-1 rounded-xl bg-white/15 px-3 py-2 text-sm font-semibold hover:bg-white/25"
                   >
                     📋 Ընտրեք հարցը
                   </button>
                 ) : (
-                  <span className="text-xs text-muted-foreground">Enter՝ ուղարկել, Shift+Enter՝ նոր տող</span>
+                  <span className="text-xs opacity-75">Enter՝ ուղարկել, Shift+Enter՝ նոր տող</span>
                 )}
                 <button
                   type="submit"
                   disabled={loading || question.trim().length < 3}
-                  className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow hover:bg-primary/90 disabled:opacity-50"
+                  className="inline-flex items-center justify-center rounded-xl bg-[#CFB40B] px-5 py-2 text-sm font-bold text-[#023a23] shadow disabled:opacity-60"
                 >
                   {loading ? "Որոնում..." : "Հարցնել"}
                 </button>
               </div>
             </form>
             {showTemplates && templates && onTemplate && (
-              <div className="grid gap-3 rounded-lg border border-border bg-muted/30 p-3 sm:grid-cols-2">
+              <div className="relative grid gap-3 rounded-2xl bg-white p-3 text-foreground sm:grid-cols-2">
                 {templates.map((group) => (
                   <div key={group.title} className="space-y-1.5">
                     <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.title}</div>
@@ -326,13 +333,13 @@ export function AssistantView({
               </div>
             )}
             {!response && !dataAnswer && !loading && !showTemplates && (
-              <div className="flex flex-wrap gap-2">
+              <div className="relative flex flex-wrap gap-1.5">
                 {(history.length > 0 ? history : examples).map((q) => (
                   <button
                     key={q}
                     type="button"
                     onClick={() => submit(q)}
-                    className="rounded-full border border-input px-3 py-1 text-left text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                    className="rounded-full bg-white/15 px-3 py-1.5 text-left text-xs font-medium hover:bg-white/25"
                   >
                     {q}
                   </button>
@@ -342,17 +349,18 @@ export function AssistantView({
           </div>
 
           {error ? (
-            <div className={cardClass}>
-              <p className="text-sm text-red-600">{error}</p>
-            </div>
+            <FlexikSays>
+              <span className="text-red-600">{error}</span>
+            </FlexikSays>
           ) : loading ? (
-            <div className={`${cardClass} space-y-2`}>
-              <div className="h-4 w-1/3 rounded bg-muted animate-pulse" />
-              <div className="h-4 w-full rounded bg-muted animate-pulse" />
-              <div className="h-4 w-2/3 rounded bg-muted animate-pulse" />
-            </div>
+            <FlexikSays mood="thinking">
+              <span className="text-muted-foreground">Մտածում եմ, մի պահ…</span>
+            </FlexikSays>
           ) : dataAnswer ? (
-            <DataAnswerCard answer={dataAnswer} onSearchKb={() => onAsk(question, true)} />
+            <div className="space-y-3">
+              <FlexikSays mood="happy">Ահա թե ինչ ցույց են տալիս 1C-ի թվերը 👇</FlexikSays>
+              <DataAnswerCard answer={dataAnswer} onSearchKb={() => onAsk(question, true)} />
+            </div>
           ) : response ? (
             <div className="space-y-3">
               {dataOffer && (
@@ -488,6 +496,18 @@ export default function AssistantClient() {
     });
   };
 
+  // A question from the home page (/assistant?q=...) is answered right away, once.
+  const [initialQuestion] = useState(() => (typeof window === "undefined" ? "" : (new URLSearchParams(window.location.search).get("q") ?? "").trim()));
+  const askedRef = useRef(false);
+  useEffect(() => {
+    if (askedRef.current || initialQuestion.length < 3) return;
+    askedRef.current = true;
+    ask(initialQuestion);
+    // Drop ?q= so a reload does not ask again.
+    window.history.replaceState(null, "", window.location.pathname);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const showOffer = () => {
     if (!dataOffer) return;
     const { intent, question } = dataOffer;
@@ -510,6 +530,7 @@ export default function AssistantClient() {
         examples={canSeeData ? [...DATA_EXAMPLES, ...EXAMPLES] : EXAMPLES}
         templates={canSeeData ? QUESTION_TEMPLATES : undefined}
         onTemplate={askTemplate}
+        initialQuestion={initialQuestion}
       />
     </AuthGuard>
   );

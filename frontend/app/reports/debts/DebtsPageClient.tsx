@@ -9,6 +9,7 @@ export default function DebtsPageClient() {
     <SalesReportPage
       title="Պարտքեր"
       apiPath="debts"
+      bare
       extractRows={extractDebtRows}
       hrefFor={debtsHref}
       renderRows={(rows, range) => <DebtsTable rows={rows} range={range} />}
