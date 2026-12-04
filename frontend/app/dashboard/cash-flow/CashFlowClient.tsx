@@ -20,6 +20,8 @@ const KIND: Record<FlowItem["kind"], string> = {
   expense: "Ծախս",
 };
 const weekLabel = (start: string) => `${start.slice(8, 10)}.${start.slice(5, 7)}`;
+const MONTHS = ["հունվ.", "փետր.", "մարտ", "ապր.", "մայիս", "հունիս", "հուլիս", "օգոստ.", "սեպտ.", "հոկտ.", "նոյ.", "դեկտ."];
+const monthLabel = (ym: string) => MONTHS[Number(ym.slice(5, 7)) - 1] ?? ym;
 
 // Bars: money in (up, green) and out (down, red) per week; line: balance at the week's end.
 function Chart({ f }: { f: Forecast }) {
@@ -287,6 +289,49 @@ export function CashFlowView() {
                     </li>
                   ))}
                 </ul>
+              </Section>
+            )}
+
+            {f.expenseByItem.rows.length > 0 && (
+              <Section title="📊 Ծախսեր ըստ հոդվածների" hint="Բոլոր ծախսերը, բացի մատակարարներին վճարումներից և ներքին տեղափոխություններից">
+                <div className="-mx-1 overflow-x-auto">
+                  <table className="w-full min-w-[520px] text-sm">
+                    <thead>
+                      <tr className="text-xs text-muted-foreground">
+                        <th className="px-1 py-2 text-left font-semibold">Հոդված</th>
+                        {f.expenseByItem.months.map((m) => (
+                          <th key={m} className="px-1 py-2 text-right font-semibold">
+                            {monthLabel(m)}
+                            {m === f.today.slice(0, 7) ? <span className="block font-normal">մինչ երեկ</span> : null}
+                          </th>
+                        ))}
+                        <th className="px-1 py-2 text-right font-semibold">Միջին/ամիս</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {f.expenseByItem.rows.map((r) => (
+                        <tr key={r.name} className="border-t border-border">
+                          <td className="px-1 py-2">{r.name}</td>
+                          {r.byMonth.map((v, i) => (
+                            <td key={i} className="px-1 py-2 text-right tabular-nums">
+                              {v ? formatAmount(v) : <span className="text-muted-foreground">—</span>}
+                            </td>
+                          ))}
+                          <td className="px-1 py-2 text-right font-semibold tabular-nums">{formatAmount(Math.round(r.avg))}</td>
+                        </tr>
+                      ))}
+                      <tr className="border-t-2 border-border font-bold">
+                        <td className="px-1 py-2">Ընդամենը</td>
+                        {f.expenseByItem.months.map((m, i) => (
+                          <td key={m} className="px-1 py-2 text-right tabular-nums">
+                            {formatAmount(f.expenseByItem.rows.reduce((s, r) => s + r.byMonth[i], 0))}
+                          </td>
+                        ))}
+                        <td className="px-1 py-2 text-right tabular-nums">{formatAmount(Math.round(f.expenseByItem.rows.reduce((s, r) => s + r.avg, 0)))}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </Section>
             )}
 

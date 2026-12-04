@@ -49,6 +49,8 @@ export type Forecast = {
   firstGap: Week | null;
   totals: { inflow: number; outflow: number; receivables: number; overdue: number; payables: number; monthlyExpenses: number; weeklyRetail: number };
   expenses: { name: string; monthly: number; day: number }[];
+  // All spending by expense item and month (the last 3 full months and this month so far).
+  expenseByItem: { months: string[]; rows: { name: string; byMonth: number[]; avg: number; total: number }[] };
   findings: Finding[];
   warnings: string[];
 };
@@ -191,6 +193,34 @@ export function buildForecast(data: CashFlowData | null, receivables: Receivable
     }
   });
 
+  // Spending table: every item, also one-off ones; the average is over the full months.
+  const thisMonth = iso(today).slice(0, 7);
+  const monthSet = new Set<string>();
+  const byItem = new Map<string, Map<string, number>>();
+  (data?.Expenses ?? []).forEach((e) => {
+    const month = text(e.Месяц, "");
+    const amount = toNumber(e.Сумма);
+    if (!month || amount === 0) return;
+    monthSet.add(month);
+    const name = text(e.Статья, "Առանց հոդվածի");
+    const row = byItem.get(name) ?? new Map<string, number>();
+    row.set(month, (row.get(month) ?? 0) + amount);
+    byItem.set(name, row);
+  });
+  const months = Array.from(monthSet).sort();
+  const fullMonths = months.filter((m) => m !== thisMonth);
+  const expenseByItem = {
+    months,
+    rows: Array.from(byItem)
+      .map(([name, row]) => ({
+        name,
+        byMonth: months.map((m) => row.get(m) ?? 0),
+        avg: fullMonths.length ? fullMonths.reduce((s, m) => s + (row.get(m) ?? 0), 0) / fullMonths.length : 0,
+        total: months.reduce((s, m) => s + (row.get(m) ?? 0), 0),
+      }))
+      .sort((a, b) => b.total - a.total),
+  };
+
   // Running balance
   let balance = cash;
   weeks.forEach((w) => {
@@ -258,6 +288,7 @@ export function buildForecast(data: CashFlowData | null, receivables: Receivable
     firstGap,
     totals: { inflow, outflow, receivables: receivableTotal, overdue: overdueTotal, payables: payablesTotal, monthlyExpenses, weeklyRetail },
     expenses,
+    expenseByItem,
     findings,
     warnings: data?.Warnings ?? [],
   };
