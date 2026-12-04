@@ -38,7 +38,7 @@ export function isDemoUser(): boolean {
   }
 }
 
-export type Section = "documents_in" | "documents_out" | "reports" | "price_check" | "dashboard" | "assistant" | "retail" | "sales" | "supplier_order";
+export type Section = "documents_in" | "documents_out" | "reports" | "price_check" | "dashboard" | "assistant" | "retail" | "sales" | "supplier_order" | "lite";
 export type SectionAccess = Record<Section, boolean>;
 
 // Used when the backend has not told us yet; the dashboard stays hidden.
@@ -52,6 +52,7 @@ const ALL_SECTIONS: SectionAccess = {
   retail: false,
   sales: false,
   supplier_order: false,
+  lite: false,
 };
 
 export function storeUserSections(sections: Partial<SectionAccess> | undefined | null) {

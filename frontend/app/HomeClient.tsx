@@ -59,6 +59,7 @@ const TILES: Tile[] = [
   { key: "price", section: "price_check", href: "/price-check", label: "Գնի հարցում", hint: "Սկանավորեք շտրիխկոդը", group: "daily", Icon: TagIcon, tone: TONES.deep },
   { key: "retail", section: "retail", href: "/retail", label: "Մանրածախ", hint: "Պլան, ապրանքանիշեր", group: "daily", Icon: StoreIcon, tone: TONES.forest },
   { key: "supplier", section: "supplier_order", href: "/supplier-order" as Route, label: "Պատվեր մատակարարին", hint: "Ինչ պատվիրել", group: "daily", Icon: ShoppingCartIcon, tone: TONES.teal },
+  { key: "lite", section: "lite", href: "/lite" as Route, label: "Flexit Lite", hint: "Վաճառք ՀԴՄ-ով", group: "daily", Icon: ReceiptIcon, tone: TONES.indigo },
   { key: "sales", section: "sales", href: "/sales", label: "Վաճառքներ", hint: "Պատվերներ, e-invoicing", group: "daily", Icon: ReceiptIcon, tone: TONES.ocean },
   { key: "in", section: "documents_in", href: "/documents/in", label: "Մուտքեր", hint: "Ընդունում", group: "documents", Icon: ArrowDownToLineIcon, tone: TONES.light },
   { key: "out", section: "documents_out", href: "/documents/out", label: "Ելքեր", hint: "Հավաքում", group: "documents", Icon: ArrowUpFromLineIcon, tone: TONES.light },

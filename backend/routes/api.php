@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AssistantController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\Api\EhdmController;
+use App\Http\Controllers\Api\LiteController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\SalesController;
 use App\Http\Controllers\Api\SalesOrderController;
@@ -104,3 +105,15 @@ Route::middleware(['auth.jwt', 'section:sales'])->prefix('sales')->group(functio
 Route::middleware(['auth.jwt', 'section:assistant'])->post('assistant/search', [AssistantController::class, 'search']);
 Route::middleware(['auth.jwt', 'section:assistant'])->post('assistant/intent', [AssistantController::class, 'intent']);
 Route::middleware(['auth.jwt', 'section:assistant'])->get('assistant/image/{source}', [AssistantController::class, 'image']);
+
+// Flexit Lite: a shop without 1C, own products, receipts on the physical ՀԴՄ.
+Route::middleware(['auth.jwt', 'section:lite'])->prefix('lite')->group(function (): void {
+    Route::get('/', [LiteController::class, 'index']);
+    Route::post('products', [LiteController::class, 'store']);
+    Route::put('products/{product}', [LiteController::class, 'update']);
+    Route::delete('products/{product}', [LiteController::class, 'destroy']);
+    Route::get('receipts', [LiteController::class, 'receiptsIndex']);
+    Route::get('receipts/{receipt}', [LiteController::class, 'receiptsShow']);
+    Route::post('receipts', [EhdmController::class, 'storeDevice']);
+    Route::get('device', [EhdmController::class, 'device']);
+});

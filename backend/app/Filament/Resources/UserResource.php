@@ -83,6 +83,10 @@ class UserResource extends Resource
                         ->label('Պատվեր մատակարարին (Supplier order)')
                         ->helperText('Պահեստը՝ Retail store դաշտից. դատարկ = բոլոր պահեստները։')
                         ->default(false),
+                    Forms\Components\Checkbox::make('can_lite')
+                        ->label('Flexit Lite (վաճառք ՀԴՄ-ով, առանց 1C)')
+                        ->helperText('Սեփական ապրանքացանկ և կտրոններ ՀԴՄ սարքով։ Լրացրեք ներքևի ՀԴՄ IP, պորտ, գաղտնաբառ և PIN դաշտերը։')
+                        ->default(false),
                     Forms\Components\Checkbox::make('network_restricted')
                         ->label('Միայն կազմակերպության ցանցից')
                         ->helperText('Մանրածախ և Գնի հարցում բաժինները կբացվեն միայն DB Config-ի Allowed IPs հասցեներից։')
@@ -207,6 +211,7 @@ class UserResource extends Resource
                             'can_retail' => 'Մանրածախ',
                             'can_sales' => 'Վաճառքներ',
                             'can_supplier_order' => 'Պատվեր մատակարարին',
+                            'can_lite' => 'Flexit Lite',
                         ])->filter(fn ($label, $column) => (bool) $record->{$column})->values()->all())
                         ->badge()
                         ->placeholder('—'),

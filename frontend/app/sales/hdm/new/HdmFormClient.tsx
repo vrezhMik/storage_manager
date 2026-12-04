@@ -6,11 +6,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AuthGuard from "../../../components/AuthGuard";
 import { API_BASE, authFetch } from "../../../lib/auth";
-import { canUseHdmDevice, hdmDevice } from "../../../lib/device";
+import { canUseHdmDevice } from "../../../lib/device";
 import { formatAmount } from "../../../reports/sales/salesData";
-import { cardClass } from "../../salesShared";
+import { cardClass, errorText } from "../../salesShared";
+import { buildDeviceReceipt, checkDevice, printOnDevice } from "../deviceReceipt";
 import EmarkScanner, { showEmark } from "../EmarkScanner";
-import { HdmDevice, HdmDeviceConfig, hdmDeviceCodeText, hdmDeviceError, hdmError, HdmMode, HdmReceipt, MODE_NOTICE, num, round2 } from "../hdmShared";
+import { HdmDevice, HdmDeviceConfig, hdmError, HdmMode, HdmReceipt, MODE_NOTICE, num, round2 } from "../hdmShared";
 
 // A new cash register receipt (e-ՀԴՄ): goods, payment, and the buyer's TIN
 // when the buyer is a company.
@@ -57,22 +58,13 @@ export function HdmFormView() {
   const deviceConfig = () => authFetch<HdmDeviceConfig>(`${API_BASE}/sales/ehdm/device`);
 
   // Operators and departments: proves the phone reaches the register and the password is right.
-  const checkDevice = async () => {
+  const runCheck = async () => {
     setChecking(true);
     setCheck(null);
     try {
-      const cfg = await deviceConfig();
-      const res = await hdmDevice({ action: "check", ip: cfg.ip, port: cfg.port, password: cfg.password });
-      if (res.code !== 200) {
-        setCheck({ ok: false, text: hdmDeviceCodeText(res.code) });
-        return;
-      }
-      const info = JSON.parse(res.body || "{}") as { c?: { id: number; name: string }[]; d?: { id: number; name: string }[] };
-      const cashiers = (info.c ?? []).map((c) => `${c.id} ${c.name}`).join(", ");
-      const deps = (info.d ?? []).map((d) => `${d.id} ${d.name}`).join(", ");
-      setCheck({ ok: true, text: `Կապը կա։ Գանձապահներ՝ ${cashiers || "—"}։ Բաժիններ՝ ${deps || "—"}։` });
+      setCheck(await checkDevice(await deviceConfig()));
     } catch (err) {
-      setCheck({ ok: false, text: hdmDeviceError(err) });
+      setCheck({ ok: false, text: hdmError(err) });
     } finally {
       setChecking(false);
     }
@@ -107,7 +99,7 @@ export function HdmFormView() {
     setSending(true);
     setError(null);
     if (device) {
-      await printOnDevice();
+      await sendToDevice();
       return;
     }
     try {
@@ -137,7 +129,7 @@ export function HdmFormView() {
   };
 
   // The phone prints on the register, then the server keeps the receipt (or the refusal).
-  const printOnDevice = async () => {
+  const sendToDevice = async () => {
     let cfg: HdmDeviceConfig;
     try {
       cfg = await deviceConfig();
@@ -146,54 +138,26 @@ export function HdmFormView() {
       setSending(false);
       return;
     }
-    const stored = rows.map((r) => ({
+    const lines = rows.map((r) => ({
+      goodName: r.goodName,
+      goodCode: r.goodCode,
       adgCode: r.adgCode,
-      dep: cfg.dep,
-      goodCode: r.goodCode.trim() || r.adgCode,
-      goodName: r.goodName.trim(),
-      quantity: Math.round(num(r.quantity) * 1000) / 1000,
-      unit: r.unit.trim(),
-      price: round2(num(r.price)),
-      ...(num(r.discount) > 0 ? { discount: round2(num(r.discount)), discountType: 1 } : {}),
-      ...(r.emarks.length > 0 ? { emarks: r.emarks } : {}),
+      unit: r.unit,
+      quantity: num(r.quantity),
+      price: num(r.price),
+      discount: num(r.discount),
+      emarks: r.emarks,
     }));
-    const emarks = rows.flatMap((r) => r.emarks);
-    const body = {
-      paidAmount: cash,
-      paidAmountCard: card,
-      partialAmount: 0,
-      prePaymentAmount: 0,
-      mode: 2,
-      partnerTin: partnerTin || null,
-      // A card payment made on a separate bank terminal.
-      useExtPOS: true,
-      ...(emarks.length > 0 ? { eMarks: emarks } : {}),
-      items: stored.map((s) => ({
-        dep: s.dep,
-        qty: s.quantity,
-        price: s.price,
-        productCode: s.goodCode.slice(0, 50),
-        productName: s.goodName,
-        unit: s.unit,
-        adgCode: s.adgCode,
-        ...(s.discount ? { discount: s.discount, discountType: 1 } : {}),
-      })),
-    };
-
-    let result: Record<string, unknown> | null = null;
-    let failure: string | null = null;
+    const { stored, body } = buildDeviceReceipt(lines, cfg, cash, card, partnerTin || null);
+    let printed: { result: Record<string, unknown> | null; failure: string | null };
     try {
-      const res = await hdmDevice({ action: "print", ip: cfg.ip, port: cfg.port, password: cfg.password, cashier: cfg.cashier, pin: cfg.pin, body });
-      if (res.code === 200) result = JSON.parse(res.body || "{}");
-      else failure = hdmDeviceCodeText(res.code);
+      printed = await printOnDevice(cfg, body);
     } catch (err) {
-      failure = hdmDeviceError(err);
-      if (failure === hdmDeviceError(new Error("HDM_APP_MISSING"))) {
-        setError(failure);
-        setSending(false);
-        return;
-      }
+      setError(errorText(err));
+      setSending(false);
+      return;
     }
+    const { result, failure } = printed;
 
     try {
       const receipt = await authFetch<HdmReceipt>(`${API_BASE}/sales/ehdm/device-receipts`, {
@@ -238,7 +202,7 @@ export function HdmFormView() {
               </span>
               <button
                 type="button"
-                onClick={checkDevice}
+                onClick={runCheck}
                 disabled={checking}
                 className="rounded-md border border-emerald-300 bg-white px-3 py-1.5 text-xs font-medium text-emerald-900 hover:bg-emerald-100 disabled:opacity-50"
               >

@@ -45,7 +45,7 @@ class EhdmController extends Controller
         );
     }
 
-    private function present(EhdmReceipt $r, bool $full = false): array
+    public function present(EhdmReceipt $r, bool $full = false): array
     {
         $result = (array) ($r->response ?? []);
         $data = [

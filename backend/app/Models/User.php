@@ -39,6 +39,7 @@ class User extends Authenticatable implements FilamentUser
         'partners_manager',
         'can_sales',
         'can_supplier_order',
+        'can_lite',
         'network_restricted',
         'cosign_username',
         'cosign_password',
@@ -66,12 +67,13 @@ class User extends Authenticatable implements FilamentUser
         'retail' => 'can_retail',
         'sales' => 'can_sales',
         'supplier_order' => 'can_supplier_order',
+        'lite' => 'can_lite',
     ];
 
     /**
      * Sections that stay hidden when their column has no value yet.
      */
-    private const SECTIONS_OFF_BY_DEFAULT = ['dashboard', 'assistant', 'retail', 'sales', 'supplier_order'];
+    private const SECTIONS_OFF_BY_DEFAULT = ['dashboard', 'assistant', 'retail', 'sales', 'supplier_order', 'lite'];
 
     /**
      * Sections a network_restricted user opens only from the company's network.
@@ -121,6 +123,7 @@ class User extends Authenticatable implements FilamentUser
             'can_retail' => 'boolean',
             'can_sales' => 'boolean',
             'can_supplier_order' => 'boolean',
+            'can_lite' => 'boolean',
             'network_restricted' => 'boolean',
             'last_seen_at' => 'datetime',
             'inactivity_days' => 'integer',
@@ -177,6 +180,12 @@ class User extends Authenticatable implements FilamentUser
     public function canSignEinvoices(): bool
     {
         return $this->signMethod() !== null;
+    }
+
+    // The Flexit Lite shop the user sells in: their company, or themselves.
+    public function liteOwner(): string
+    {
+        return $this->db_entry_id ? "e{$this->db_entry_id}" : "u{$this->id}";
     }
 
     // A physical cash register in the shop's network (printed through the Android app).
