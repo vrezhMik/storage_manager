@@ -6,10 +6,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AuthGuard from "../../../components/AuthGuard";
 import { API_BASE, authFetch } from "../../../lib/auth";
+import { canUseHdmDevice, hdmDevice } from "../../../lib/device";
 import { formatAmount } from "../../../reports/sales/salesData";
 import { cardClass } from "../../salesShared";
 import EmarkScanner, { showEmark } from "../EmarkScanner";
-import { hdmError, HdmMode, HdmReceipt, MODE_NOTICE, num, round2 } from "../hdmShared";
+import { HdmDevice, HdmDeviceConfig, hdmDeviceCodeText, hdmDeviceError, hdmError, HdmMode, HdmReceipt, MODE_NOTICE, num, round2 } from "../hdmShared";
 
 // A new cash register receipt (e-ՀԴՄ): goods, payment, and the buyer's TIN
 // when the buyer is a company.
@@ -37,11 +38,45 @@ export function HdmFormView() {
   const [error, setError] = useState<string | null>(null);
   const [scanning, setScanning] = useState<number | null>(null);
 
+  // The user's physical register: receipts go through it (from the Android app).
+  const [device, setDevice] = useState<HdmDevice | null>(null);
+  const [inApp, setInApp] = useState(true);
+  const [check, setCheck] = useState<{ ok: boolean; text: string } | null>(null);
+  const [checking, setChecking] = useState(false);
+
   useEffect(() => {
-    authFetch<{ mode: HdmMode }>(`${API_BASE}/sales/ehdm`)
-      .then((res) => setMode(res?.mode ?? "off"))
+    setInApp(canUseHdmDevice());
+    authFetch<{ mode: HdmMode; device?: HdmDevice | null }>(`${API_BASE}/sales/ehdm`)
+      .then((res) => {
+        setMode(res?.mode ?? "off");
+        setDevice(res?.device ?? null);
+      })
       .catch(() => setMode("off"));
   }, []);
+
+  const deviceConfig = () => authFetch<HdmDeviceConfig>(`${API_BASE}/sales/ehdm/device`);
+
+  // Operators and departments: proves the phone reaches the register and the password is right.
+  const checkDevice = async () => {
+    setChecking(true);
+    setCheck(null);
+    try {
+      const cfg = await deviceConfig();
+      const res = await hdmDevice({ action: "check", ip: cfg.ip, port: cfg.port, password: cfg.password });
+      if (res.code !== 200) {
+        setCheck({ ok: false, text: hdmDeviceCodeText(res.code) });
+        return;
+      }
+      const info = JSON.parse(res.body || "{}") as { c?: { id: number; name: string }[]; d?: { id: number; name: string }[] };
+      const cashiers = (info.c ?? []).map((c) => `${c.id} ${c.name}`).join(", ");
+      const deps = (info.d ?? []).map((d) => `${d.id} ${d.name}`).join(", ");
+      setCheck({ ok: true, text: `Կապը կա։ Գանձապահներ՝ ${cashiers || "—"}։ Բաժիններ՝ ${deps || "—"}։` });
+    } catch (err) {
+      setCheck({ ok: false, text: hdmDeviceError(err) });
+    } finally {
+      setChecking(false);
+    }
+  };
 
   const total = round2(rows.reduce((s, r) => s + rowTotal(r), 0));
   const card = payment === "card" ? total : payment === "mixed" ? round2(num(cardPart)) : 0;
@@ -71,6 +106,10 @@ export function HdmFormView() {
     if (!window.confirm(`Տպե՞լ ՀԴՄ կտրոն ${formatAmount(total)} դրամով։`)) return;
     setSending(true);
     setError(null);
+    if (device) {
+      await printOnDevice();
+      return;
+    }
     try {
       const receipt = await authFetch<HdmReceipt>(`${API_BASE}/sales/ehdm/receipts`, {
         method: "POST",
@@ -97,6 +136,83 @@ export function HdmFormView() {
     }
   };
 
+  // The phone prints on the register, then the server keeps the receipt (or the refusal).
+  const printOnDevice = async () => {
+    let cfg: HdmDeviceConfig;
+    try {
+      cfg = await deviceConfig();
+    } catch (err) {
+      setError(hdmError(err));
+      setSending(false);
+      return;
+    }
+    const stored = rows.map((r) => ({
+      adgCode: r.adgCode,
+      dep: cfg.dep,
+      goodCode: r.goodCode.trim() || r.adgCode,
+      goodName: r.goodName.trim(),
+      quantity: Math.round(num(r.quantity) * 1000) / 1000,
+      unit: r.unit.trim(),
+      price: round2(num(r.price)),
+      ...(num(r.discount) > 0 ? { discount: round2(num(r.discount)), discountType: 1 } : {}),
+      ...(r.emarks.length > 0 ? { emarks: r.emarks } : {}),
+    }));
+    const emarks = rows.flatMap((r) => r.emarks);
+    const body = {
+      paidAmount: cash,
+      paidAmountCard: card,
+      partialAmount: 0,
+      prePaymentAmount: 0,
+      mode: 2,
+      partnerTin: partnerTin || null,
+      // A card payment made on a separate bank terminal.
+      useExtPOS: true,
+      ...(emarks.length > 0 ? { eMarks: emarks } : {}),
+      items: stored.map((s) => ({
+        dep: s.dep,
+        qty: s.quantity,
+        price: s.price,
+        productCode: s.goodCode.slice(0, 50),
+        productName: s.goodName,
+        unit: s.unit,
+        adgCode: s.adgCode,
+        ...(s.discount ? { discount: s.discount, discountType: 1 } : {}),
+      })),
+    };
+
+    let result: Record<string, unknown> | null = null;
+    let failure: string | null = null;
+    try {
+      const res = await hdmDevice({ action: "print", ip: cfg.ip, port: cfg.port, password: cfg.password, cashier: cfg.cashier, pin: cfg.pin, body });
+      if (res.code === 200) result = JSON.parse(res.body || "{}");
+      else failure = hdmDeviceCodeText(res.code);
+    } catch (err) {
+      failure = hdmDeviceError(err);
+      if (failure === hdmDeviceError(new Error("HDM_APP_MISSING"))) {
+        setError(failure);
+        setSending(false);
+        return;
+      }
+    }
+
+    try {
+      const receipt = await authFetch<HdmReceipt>(`${API_BASE}/sales/ehdm/device-receipts`, {
+        method: "POST",
+        body: JSON.stringify({ partnerTin: partnerTin || null, cashAmount: cash, cardAmount: card, total, items: stored, result, error: failure }),
+      });
+      if (failure) {
+        setError(failure);
+        setSending(false);
+        return;
+      }
+      router.push(`/sales/hdm?receipt=${receipt.id}` as Route);
+    } catch (err) {
+      // Printed, but the server did not keep it: say so, the paper receipt is valid.
+      setError(failure ?? `Կտրոնը տպվեց ՀԴՄ-ով, բայց չպահպանվեց տերմինալում (${hdmError(err)})`);
+      setSending(false);
+    }
+  };
+
   return (
     <div className="App">
       <main className="container mx-auto px-4 py-6 pb-20">
@@ -104,14 +220,32 @@ export function HdmFormView() {
           <div className={`${cardClass} flex flex-wrap items-center justify-between gap-3`}>
             <div>
               <h2 className="text-xl font-semibold text-foreground">Նոր ՀԴՄ կտրոն</h2>
-              <p className="text-sm text-muted-foreground">Էլեկտրոնային ՀԴՄ (ՊԵԿ)</p>
+              <p className="text-sm text-muted-foreground">{device ? `ՀԴՄ սարք · ${device.ip}:${device.port}` : "Էլեկտրոնային ՀԴՄ (ՊԵԿ)"}</p>
             </div>
             <Link href={"/sales/hdm" as Route} className="rounded-md border border-input px-4 py-2 text-sm font-medium hover:bg-accent">
               ← Կտրոններ
             </Link>
           </div>
 
-          {MODE_NOTICE[mode] && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">⚠ {MODE_NOTICE[mode]}</p>}
+          {!device && MODE_NOTICE[mode] && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">⚠ {MODE_NOTICE[mode]}</p>}
+
+          {device && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+              <span>
+                🧾 Կտրոնը կտպվի ՀԴՄ սարքով <b>{device.ip}:{device.port}</b>
+                {!inApp && <span className="block text-amber-800">⚠ Բացեք տերմինալը Flexit Android հավելվածով՝ նույն Wi-Fi ցանցում, որտեղ ՀԴՄ-ն է։</span>}
+                {check && <span className={`block ${check.ok ? "text-emerald-800" : "text-red-700"}`}>{check.ok ? "✅" : "✕"} {check.text}</span>}
+              </span>
+              <button
+                type="button"
+                onClick={checkDevice}
+                disabled={checking}
+                className="rounded-md border border-emerald-300 bg-white px-3 py-1.5 text-xs font-medium text-emerald-900 hover:bg-emerald-100 disabled:opacity-50"
+              >
+                {checking ? "Ստուգվում է…" : "🔌 Ստուգել կապը"}
+              </button>
+            </div>
+          )}
 
           <div className={`${cardClass} space-y-3`}>
             <h3 className="font-semibold text-foreground">Ապրանքներ</h3>
@@ -234,7 +368,7 @@ export function HdmFormView() {
             <button
               type="button"
               onClick={send}
-              disabled={problems.length > 0 || sending || mode === "off"}
+              disabled={problems.length > 0 || sending || (mode === "off" && !device)}
               className="inline-flex items-center justify-center rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground shadow hover:bg-primary/90 disabled:opacity-50"
             >
               {sending ? "Տպվում է…" : "🧾 Տպել կտրոն"}

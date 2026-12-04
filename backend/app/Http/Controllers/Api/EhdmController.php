@@ -97,11 +97,83 @@ class EhdmController extends Controller
             ->limit(200)
             ->get();
 
+        $user = $request->user();
+        $device = $user?->hasHdmDevice() ? ['ip' => $user->hdm_ip, 'port' => (int) ($user->hdm_port ?: 0)] : null;
+
         return response()->json([
             'mode' => $entry?->ehdm_mode ?? 'off',
-            'ready' => (bool) $entry?->hasEhdm(),
+            'ready' => (bool) $entry?->hasEhdm() || $device !== null,
+            'device' => $device,
             'receipts' => $receipts->map(fn (EhdmReceipt $r) => $this->present($r))->values(),
         ]);
+    }
+
+    /**
+     * The user's physical cash register, for the Android app on a phone in
+     * the shop's network (it connects to the register itself).
+     */
+    public function device(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user->hasHdmDevice()) {
+            return response()->json(['message' => 'No cash register (ՀԴՄ IP and password) is set for this user in the admin panel'], Response::HTTP_BAD_REQUEST);
+        }
+
+        return response()->json([
+            'ip' => $user->hdm_ip,
+            'port' => (int) ($user->hdm_port ?: 0),
+            'password' => (string) $user->hdm_password,
+            'cashier' => (int) ($user->ehdm_cashier_id ?: 1),
+            'pin' => (string) ($user->hdm_cashier_pin ?? ''),
+            'dep' => (int) ($user->hdm_dep ?: 1),
+        ])->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * Records a receipt the phone printed on the physical register (or the
+     * register's refusal), so it shows in the receipts list.
+     */
+    public function storeDevice(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'partnerTin' => ['nullable', 'regex:/^\d{8}$/'],
+            'cashAmount' => ['nullable', 'numeric', 'min:0'],
+            'cardAmount' => ['nullable', 'numeric', 'min:0'],
+            'total' => ['required', 'numeric', 'min:0'],
+            'items' => ['required', 'array', 'min:1', 'max:200'],
+            'items.*' => ['array'],
+            'result' => ['nullable', 'array'],
+            'error' => ['nullable', 'string', 'max:2000'],
+        ]);
+        $user = $request->user();
+
+        $receipt = new EhdmReceipt([
+            'user_id' => $user->id,
+            'db_entry_id' => $user->db_entry_id,
+            'type' => EhdmReceipt::TYPE_SALE,
+            'mode' => 'device',
+            'crn' => null,
+            'partner_tin' => $data['partnerTin'] ?? null,
+            'cash_amount' => (float) ($data['cashAmount'] ?? 0),
+            'card_amount' => (float) ($data['cardAmount'] ?? 0),
+            'total' => (float) $data['total'],
+            'items' => $data['items'],
+        ]);
+
+        if (filled($data['error'] ?? null) || empty($data['result'])) {
+            $receipt->fill(['status' => EhdmReceipt::STATUS_FAILED, 'error' => $data['error'] ?? 'No answer from the cash register'])->save();
+
+            return response()->json($this->present($receipt->fresh(['user', 'returnOf']), true), Response::HTTP_CREATED);
+        }
+
+        // The register calls the receipt number "rseq".
+        $result = $data['result'];
+        if (! isset($result['receiptId']) && isset($result['rseq'])) {
+            $result['receiptId'] = $result['rseq'];
+        }
+        $this->fillResult($receipt, $result)->save();
+
+        return response()->json($this->present($receipt->fresh(['user', 'returnOf']), true), Response::HTTP_CREATED);
     }
 
     public function show(Request $request, EhdmReceipt $receipt): JsonResponse

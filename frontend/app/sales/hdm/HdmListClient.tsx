@@ -267,7 +267,8 @@ export function HdmListView() {
     if (full) setReturning(full);
   };
 
-  const canReturn = (r: HdmReceipt) => r.type === "SALE" && r.status === "OK" && r.returnedTotal < r.total;
+  // Returns through a physical register are not supported yet.
+  const canReturn = (r: HdmReceipt) => r.type === "SALE" && r.status === "OK" && r.mode !== "device" && r.returnedTotal < r.total;
 
   return (
     <div className="App">
@@ -315,7 +316,11 @@ export function HdmListView() {
                         {r.type === "RETURN" ? "↩ Վերադարձ" : "Կտրոն"}
                         {r.receiptId ? ` N ${r.receiptId}` : ""}
                         {r.fiscal ? ` · ՖՀ ${r.fiscal}` : ""}
-                        {r.mode !== "live" && <span className="ml-1.5 rounded bg-amber-100 px-1.5 text-xs text-amber-900">{r.mode}</span>}
+                        {r.mode === "device" ? (
+                          <span className="ml-1.5 rounded bg-emerald-100 px-1.5 text-xs text-emerald-900">ՀԴՄ սարք</span>
+                        ) : (
+                          r.mode !== "live" && <span className="ml-1.5 rounded bg-amber-100 px-1.5 text-xs text-amber-900">{r.mode}</span>
+                        )}
                       </span>
                       <span className="block text-xs text-muted-foreground">
                         {when(r.printedAt)}

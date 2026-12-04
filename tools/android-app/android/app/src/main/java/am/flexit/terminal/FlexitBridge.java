@@ -1,7 +1,9 @@
 package am.flexit.terminal;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.net.Uri;
+import android.util.Base64;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.webkit.JavascriptInterface;
@@ -23,6 +25,9 @@ import org.json.JSONObject;
  *   FlexitAndroid.request(id, '{"url","method","headers","body","timeoutMs"}')
  * answers by calling window.__flexitAndroidDone(id, '{"status","headers","body"}'
  * or '{"error"}'). Only the terminal (https://terminal.flexit.am) may use it.
+ *   FlexitAndroid.hdm(id, '{"action","ip","port","password","cashier","pin",...}')
+ * talks to a physical cash register (ՀԴՄ) in the same network (see HdmClient)
+ * and answers the same way with '{"code","body"}' or '{"error"}'.
  */
 public class FlexitBridge {
 
@@ -45,6 +50,105 @@ public class FlexitBridge {
             }
             new Thread(() -> reply(id, perform(specJson))).start();
         });
+    }
+
+    @JavascriptInterface
+    public void hdm(final String id, final String specJson) {
+        webView.post(() -> {
+            Uri page = Uri.parse(String.valueOf(webView.getUrl()));
+            if (!"https".equals(page.getScheme()) || !TRUSTED_HOST.equals(page.getHost())) {
+                reply(id, error("This page may not use the cash register"));
+                return;
+            }
+            new Thread(() -> reply(id, hdmPerform(specJson))).start();
+        });
+    }
+
+    /**
+     * actions:
+     *   "check"  - operators and departments (password only; proves the IP and password);
+     *   "print"  - login, the receipt ("body", without seq), logout;
+     *   "copy"   - login, copy of the last receipt, logout;
+     *   "report" - login, X (reportType 1) or Z (2) report, logout.
+     */
+    private String hdmPerform(String specJson) {
+        try {
+            JSONObject spec = new JSONObject(specJson);
+            String ip = spec.getString("ip");
+            int port = spec.getInt("port");
+            String password = spec.getString("password");
+            String action = spec.optString("action", "check");
+            HdmClient client = new HdmClient(ip, port, 60000);
+            byte[] passwordKey = HdmClient.passwordKey(password);
+
+            if ("check".equals(action)) {
+                return answer(client.call(HdmClient.OP_OPERATORS_AND_DEPS, passwordKey, new JSONObject().put("password", password).toString()));
+            }
+
+            JSONObject login = new JSONObject()
+                .put("password", password)
+                .put("cashier", spec.getInt("cashier"))
+                .put("pin", spec.getString("pin"));
+            HdmClient.Answer logged = client.call(HdmClient.OP_LOGIN, passwordKey, login.toString());
+            if (logged.code != HdmClient.CODE_OK) {
+                return answer(logged);
+            }
+            byte[] sessionKey = Base64.decode(new JSONObject(logged.json).getString("key"), Base64.DEFAULT);
+
+            int operation;
+            JSONObject body;
+            if ("print".equals(action)) {
+                operation = HdmClient.OP_PRINT_RECEIPT;
+                body = spec.getJSONObject("body");
+            } else if ("copy".equals(action)) {
+                operation = HdmClient.OP_PRINT_LAST_COPY;
+                body = new JSONObject();
+            } else if ("report".equals(action)) {
+                operation = HdmClient.OP_FISCAL_REPORT;
+                body = new JSONObject().put("reportType", spec.optInt("reportType", 1));
+            } else {
+                return error("Unknown action " + action);
+            }
+
+            HdmClient.Answer result = withSeq(client, ip, operation, sessionKey, body);
+            try {
+                withSeq(client, ip, HdmClient.OP_LOGOUT, sessionKey, new JSONObject());
+            } catch (Exception ignored) {
+                // The operation is done; a failed logout does not change that.
+            }
+            return answer(result);
+        } catch (Exception e) {
+            return error(e.getClass().getSimpleName() + ": " + e.getMessage());
+        }
+    }
+
+    /**
+     * Each request after login carries "seq", larger than the register's last
+     * one (else code 104). It is kept per register; after a 104 (e.g. another
+     * program used the register) it jumps ahead, at last to the Unix time.
+     */
+    private HdmClient.Answer withSeq(HdmClient client, String ip, int operation, byte[] key, JSONObject body) throws Exception {
+        SharedPreferences prefs = webView.getContext().getSharedPreferences("flexit_hdm", Context.MODE_PRIVATE);
+        String name = "seq_" + ip;
+        long seq = prefs.getLong(name, 0);
+        HdmClient.Answer a = null;
+        for (int attempt = 0; attempt < 4; attempt++) {
+            seq = attempt == 0 ? seq + 1 : attempt == 1 ? seq + 1000 : attempt == 2 ? seq + 100000 : Math.max(seq + 1, System.currentTimeMillis() / 1000);
+            prefs.edit().putLong(name, seq).apply();
+            a = client.call(operation, key, new JSONObject(body.toString()).put("seq", seq).toString());
+            if (a.code != 104) {
+                break;
+            }
+        }
+        return a;
+    }
+
+    private static String answer(HdmClient.Answer a) {
+        try {
+            return new JSONObject().put("code", a.code).put("body", a.json).toString();
+        } catch (Exception e) {
+            return error("Bad answer");
+        }
     }
 
     /**

@@ -45,6 +45,11 @@ class User extends Authenticatable implements FilamentUser
         'mobile_id_phone',
         'nikita_phone',
         'ehdm_cashier_id',
+        'hdm_ip',
+        'hdm_port',
+        'hdm_password',
+        'hdm_cashier_pin',
+        'hdm_dep',
         'inactivity_days',
     ];
 
@@ -84,6 +89,8 @@ class User extends Authenticatable implements FilamentUser
         'password',
         'remember_token',
         'cosign_password',
+        'hdm_password',
+        'hdm_cashier_pin',
         'telegram_chat_id',
         'telegram_link_token',
     ];
@@ -99,6 +106,10 @@ class User extends Authenticatable implements FilamentUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'cosign_password' => 'encrypted',
+            'hdm_password' => 'encrypted',
+            'hdm_cashier_pin' => 'encrypted',
+            'hdm_port' => 'integer',
+            'hdm_dep' => 'integer',
             'allow_manual_items' => 'boolean',
             'allow_manual_text_input' => 'boolean',
             'can_documents_in' => 'boolean',
@@ -166,6 +177,12 @@ class User extends Authenticatable implements FilamentUser
     public function canSignEinvoices(): bool
     {
         return $this->signMethod() !== null;
+    }
+
+    // A physical cash register in the shop's network (printed through the Android app).
+    public function hasHdmDevice(): bool
+    {
+        return filled($this->hdm_ip) && filled($this->hdm_password);
     }
 
     public function dbEntry(): BelongsTo

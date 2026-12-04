@@ -71,7 +71,7 @@ const androidBridge = (): { platform: string; request: NativeRequest } | null =>
       try {
         const parsed = JSON.parse(result);
         if (parsed.error) pending.reject(new Error(parsed.error));
-        else pending.resolve({ status: parsed.status, headers: parsed.headers ?? {}, body: parsed.body ?? "" });
+        else pending.resolve({ status: parsed.status ?? parsed.code, headers: parsed.headers ?? {}, body: parsed.body ?? "" });
       } catch {
         pending.reject(new Error("Bad answer from the app"));
       }
@@ -119,4 +119,40 @@ export const fetchDeviceReport = async <T>(path: string, signal?: AbortSignal): 
   } catch {
     throw new Error(`Unexpected answer from 1C: ${res.body.slice(0, 200)}`);
   }
+};
+
+/**
+ * A physical cash register (ՀԴՄ) in the shop's network, reached by the
+ * Flexit Android app (FlexitAndroid.hdm, app 1.3+). Answers {code, body}:
+ * the register's code (200 = OK) and its decrypted JSON answer.
+ */
+export type HdmDeviceSpec = {
+  action: "check" | "print" | "copy" | "report";
+  ip: string;
+  port: number;
+  password: string;
+  cashier?: number;
+  pin?: string;
+  body?: Record<string, unknown>;
+  reportType?: 1 | 2;
+};
+
+export const canUseHdmDevice = (): boolean => {
+  if (typeof window === "undefined") return false;
+  const w = window as unknown as { FlexitAndroid?: { hdm?: unknown } };
+  return typeof w.FlexitAndroid?.hdm === "function";
+};
+
+export const hdmDevice = (spec: HdmDeviceSpec): Promise<{ code: number; body: string }> => {
+  const w = window as unknown as AndroidGlobal & { FlexitAndroid?: { hdm?: (id: string, spec: string) => void } };
+  if (!w.FlexitAndroid?.hdm) return Promise.reject(new Error("HDM_APP_MISSING"));
+  androidBridge(); // installs window.__flexitAndroidDone
+  return new Promise((resolve, reject) => {
+    const id = `hdm-${Date.now()}-${Math.random()}`;
+    pendingAndroid.set(id, {
+      resolve: (v) => resolve({ code: v.status, body: v.body }),
+      reject,
+    });
+    w.FlexitAndroid!.hdm!(id, JSON.stringify(spec));
+  });
 };

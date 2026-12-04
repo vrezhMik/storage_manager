@@ -94,6 +94,8 @@ Route::middleware(['auth.jwt', 'section:sales'])->prefix('sales')->group(functio
     Route::post('documents/{document}/device-sign', [SalesController::class, 'deviceSign']);
     Route::get('ehdm', [EhdmController::class, 'index']);
     Route::post('ehdm/receipts', [EhdmController::class, 'store']);
+    Route::get('ehdm/device', [EhdmController::class, 'device']);
+    Route::post('ehdm/device-receipts', [EhdmController::class, 'storeDevice']);
     Route::get('ehdm/receipts/{receipt}', [EhdmController::class, 'show']);
     Route::post('ehdm/receipts/{receipt}/copy', [EhdmController::class, 'copy']);
     Route::get('ehdm/receipts/{receipt}/return-info', [EhdmController::class, 'returnInfo']);

@@ -116,7 +116,34 @@ class UserResource extends Resource
                         ->maxValue(60),
                     Forms\Components\TextInput::make('ehdm_cashier_id')
                         ->label('e-ՀԴՄ cashier number (Գանձապահ)')
-                        ->helperText('Printed on this user\'s receipts. Empty = 1.')
+                        ->helperText('Printed on this user\'s receipts. Empty = 1. For a physical ՀԴՄ it is the operator (cashier) number on the register.')
+                        ->numeric()
+                        ->minValue(1),
+                    Forms\Components\TextInput::make('hdm_ip')
+                        ->label('ՀԴՄ IP (physical register)')
+                        ->helperText('The cash register in the shop\'s network, e.g. 192.168.1.50. The user prints from the Flexit Android app on a phone in the same network. Empty = e-ՀԴՄ only.')
+                        ->maxLength(64),
+                    Forms\Components\TextInput::make('hdm_port')
+                        ->label('ՀԴՄ port')
+                        ->helperText('As set on the register\'s keyboard.')
+                        ->numeric()
+                        ->minValue(1)
+                        ->maxValue(65535),
+                    Forms\Components\TextInput::make('hdm_password')
+                        ->label('ՀԴՄ password (network access)')
+                        ->password()
+                        ->helperText('Stored encrypted. Leave empty to keep the current password.')
+                        ->dehydrated(fn ($state) => filled($state))
+                        ->maxLength(255),
+                    Forms\Components\TextInput::make('hdm_cashier_pin')
+                        ->label('ՀԴՄ cashier PIN')
+                        ->password()
+                        ->helperText('The operator\'s PIN on the register. Stored encrypted. Leave empty to keep it.')
+                        ->dehydrated(fn ($state) => filled($state))
+                        ->maxLength(32),
+                    Forms\Components\TextInput::make('hdm_dep')
+                        ->label('ՀԴՄ department (Բաժին)')
+                        ->helperText('Department number on the register for this user\'s goods. Empty = 1.')
                         ->numeric()
                         ->minValue(1),
                     Forms\Components\TextInput::make('retail_store')
