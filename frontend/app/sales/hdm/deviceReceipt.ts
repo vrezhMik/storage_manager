@@ -20,7 +20,8 @@ export const APP_MISSING = hdmDeviceError(new Error("HDM_APP_MISSING"));
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
-export function buildDeviceReceipt(lines: DeviceLine[], cfg: HdmDeviceConfig, cash: number, card: number, partnerTin: string | null) {
+// receiptEmarks: eMark codes scanned for the whole receipt (the register takes one list).
+export function buildDeviceReceipt(lines: DeviceLine[], cfg: HdmDeviceConfig, cash: number, card: number, partnerTin: string | null, receiptEmarks: string[] = []) {
   const stored = lines.map((l) => ({
     adgCode: l.adgCode,
     dep: cfg.dep,
@@ -32,7 +33,7 @@ export function buildDeviceReceipt(lines: DeviceLine[], cfg: HdmDeviceConfig, ca
     ...(l.discount && l.discount > 0 ? { discount: r2(l.discount), discountType: 1 } : {}),
     ...(l.emarks && l.emarks.length > 0 ? { emarks: l.emarks } : {}),
   }));
-  const emarks = lines.flatMap((l) => l.emarks ?? []);
+  const emarks = [...lines.flatMap((l) => l.emarks ?? []), ...receiptEmarks];
   const body = {
     paidAmount: r2(cash),
     paidAmountCard: r2(card),
