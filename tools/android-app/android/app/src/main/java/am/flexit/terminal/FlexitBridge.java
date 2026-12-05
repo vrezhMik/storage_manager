@@ -69,7 +69,8 @@ public class FlexitBridge {
      *   "check"  - operators and departments (password only; proves the IP and password);
      *   "print"  - login, the receipt ("body", without seq), logout;
      *   "copy"   - login, copy of the last receipt, logout;
-     *   "report" - login, X (reportType 1) or Z (2) report, logout.
+     *   "report" - login, X (reportType 1) or Z (2) report, logout;
+     *   "call"   - login, operation "operation" (3..16) with "body" (without seq), logout.
      */
     private String hdmPerform(String specJson) {
         try {
@@ -106,6 +107,14 @@ public class FlexitBridge {
             } else if ("report".equals(action)) {
                 operation = HdmClient.OP_FISCAL_REPORT;
                 body = new JSONObject().put("reportType", spec.optInt("reportType", 1));
+            } else if ("call".equals(action)) {
+                // Any session operation the page names (return, receipt lookup,
+                // cash in/out, ...), so new features need no app update.
+                operation = spec.getInt("operation");
+                if (operation < 3 || operation > 16) {
+                    return error("Operation not allowed: " + operation);
+                }
+                body = spec.has("body") ? spec.getJSONObject("body") : new JSONObject();
             } else {
                 return error("Unknown action " + action);
             }

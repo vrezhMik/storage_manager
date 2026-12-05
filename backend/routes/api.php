@@ -114,6 +114,7 @@ Route::middleware(['auth.jwt', 'section:lite'])->prefix('lite')->group(function 
     Route::delete('products/{product}', [LiteController::class, 'destroy']);
     Route::get('receipts', [LiteController::class, 'receiptsIndex']);
     Route::get('receipts/{receipt}', [LiteController::class, 'receiptsShow']);
+    Route::post('receipts/{receipt}/return', [LiteController::class, 'storeReturn']);
     Route::post('receipts', [EhdmController::class, 'storeDevice']);
     Route::get('device', [EhdmController::class, 'device']);
 });

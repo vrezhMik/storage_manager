@@ -127,7 +127,8 @@ export const fetchDeviceReport = async <T>(path: string, signal?: AbortSignal): 
  * the register's code (200 = OK) and its decrypted JSON answer.
  */
 export type HdmDeviceSpec = {
-  action: "check" | "print" | "copy" | "report";
+  action: "check" | "print" | "copy" | "report" | "call";
+  operation?: number;
   ip: string;
   port: number;
   password: string;

@@ -99,19 +99,48 @@ class LiteController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    private function withReturned(Builder $query): Builder
+    {
+        return $query->withSum(['returns as returned_total' => fn ($q) => $q->where('status', EhdmReceipt::STATUS_OK)], 'total');
+    }
+
+    private function ownReceipt(Request $request, EhdmReceipt $receipt): void
+    {
+        if (! $this->receipts($request)->whereKey($receipt->id)->exists()) {
+            abort(Response::HTTP_NOT_FOUND);
+        }
+    }
+
     public function receiptsIndex(Request $request, EhdmController $ehdm): JsonResponse
     {
-        $receipts = $this->receipts($request)->with('user:id,name')->latest('id')->limit(300)->get();
+        $receipts = $this->withReturned($this->receipts($request))->with('user:id,name')->latest('id')->limit(300)->get();
 
         return response()->json($receipts->map(fn (EhdmReceipt $r) => $ehdm->present($r))->values());
     }
 
     public function receiptsShow(Request $request, EhdmReceipt $receipt, EhdmController $ehdm): JsonResponse
     {
-        if (! $this->receipts($request)->whereKey($receipt->id)->exists()) {
-            abort(Response::HTTP_NOT_FOUND);
-        }
+        $this->ownReceipt($request, $receipt);
+        $receipt->loadSum(['returns as returned_total' => fn ($q) => $q->where('status', EhdmReceipt::STATUS_OK)], 'total');
 
         return response()->json($ehdm->present($receipt->load('user', 'returnOf'), true));
+    }
+
+    /**
+     * Records a return receipt the phone printed on the register for some
+     * rows of a sale receipt (or the register's refusal).
+     */
+    public function storeReturn(Request $request, EhdmReceipt $receipt, EhdmController $ehdm): JsonResponse
+    {
+        $this->ownReceipt($request, $receipt);
+        if ($receipt->type !== EhdmReceipt::TYPE_SALE || $receipt->status !== EhdmReceipt::STATUS_OK) {
+            return response()->json(['message' => 'Only a printed sale receipt can be returned'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+        $returned = (float) $receipt->returns()->where('status', EhdmReceipt::STATUS_OK)->sum('total');
+        if ((float) $request->input('total') > (float) $receipt->total - $returned + 0.01 && blank($request->input('error'))) {
+            return response()->json(['message' => 'The return is more than what is left of the receipt'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        return $ehdm->storeDeviceReceipt($request, $receipt);
     }
 }

@@ -77,6 +77,7 @@ class EhdmController extends Controller
                 'qr' => $r->qr,
                 'items' => $r->items,
                 'returnOfReceiptId' => $r->returnOf?->receipt_id,
+                'emarks' => array_values((array) ($result['emarks'] ?? [])),
             ];
         }
 
@@ -135,6 +136,15 @@ class EhdmController extends Controller
      */
     public function storeDevice(Request $request): JsonResponse
     {
+        return $this->storeDeviceReceipt($request);
+    }
+
+    /**
+     * A sale receipt, or with $returnOf a return of it, printed on the
+     * physical register. The receipt's eMark codes are kept with the result.
+     */
+    public function storeDeviceReceipt(Request $request, ?EhdmReceipt $returnOf = null): JsonResponse
+    {
         $data = $request->validate([
             'partnerTin' => ['nullable', 'regex:/^\d{8}$/'],
             'cashAmount' => ['nullable', 'numeric', 'min:0'],
@@ -142,6 +152,8 @@ class EhdmController extends Controller
             'total' => ['required', 'numeric', 'min:0'],
             'items' => ['required', 'array', 'min:1', 'max:200'],
             'items.*' => ['array'],
+            'emarks' => ['nullable', 'array', 'max:1000'],
+            'emarks.*' => ['string', 'max:128'],
             'result' => ['nullable', 'array'],
             'error' => ['nullable', 'string', 'max:2000'],
         ]);
@@ -150,9 +162,10 @@ class EhdmController extends Controller
         $receipt = new EhdmReceipt([
             'user_id' => $user->id,
             'db_entry_id' => $user->db_entry_id,
-            'type' => EhdmReceipt::TYPE_SALE,
+            'return_of_id' => $returnOf?->id,
+            'type' => $returnOf ? EhdmReceipt::TYPE_RETURN : EhdmReceipt::TYPE_SALE,
             'mode' => 'device',
-            'crn' => null,
+            'crn' => $returnOf?->crn,
             'partner_tin' => $data['partnerTin'] ?? null,
             'cash_amount' => (float) ($data['cashAmount'] ?? 0),
             'card_amount' => (float) ($data['cardAmount'] ?? 0),
@@ -170,6 +183,9 @@ class EhdmController extends Controller
         $result = $data['result'];
         if (! isset($result['receiptId']) && isset($result['rseq'])) {
             $result['receiptId'] = $result['rseq'];
+        }
+        if (! empty($data['emarks'])) {
+            $result['emarks'] = array_values($data['emarks']);
         }
         $this->fillResult($receipt, $result)->save();
 
@@ -273,7 +289,7 @@ class EhdmController extends Controller
         return response()->json($this->present($receipt->fresh(['user', 'returnOf']), true), Response::HTTP_CREATED);
     }
 
-    private function fillResult(EhdmReceipt $receipt, array $result): EhdmReceipt
+    public function fillResult(EhdmReceipt $receipt, array $result): EhdmReceipt
     {
         return $receipt->fill([
             'status' => EhdmReceipt::STATUS_OK,

@@ -87,3 +87,59 @@ export async function checkDevice(cfg: HdmDeviceConfig): Promise<{ ok: boolean; 
     return { ok: false, text: hdmDeviceError(err) };
   }
 }
+
+/** One session operation on the register (Flexit app 1.4+): {result} or {failure}. */
+export async function callOnDevice(cfg: HdmDeviceConfig, operation: number, body: Record<string, unknown>): Promise<{ result: Record<string, unknown> | null; failure: string | null; code?: number }> {
+  try {
+    const res = await hdmDevice({ action: "call", operation, ip: cfg.ip, port: cfg.port, password: cfg.password, cashier: cfg.cashier, pin: cfg.pin, body });
+    if (res.code === 200) return { result: JSON.parse(res.body || "{}"), failure: null, code: 200 };
+    return { result: null, failure: hdmDeviceCodeText(res.code), code: res.code };
+  } catch (err) {
+    const failure = hdmDeviceError(err);
+    if (failure === APP_MISSING) throw new Error(APP_MISSING);
+    return { result: null, failure };
+  }
+}
+
+export type ReturnRow = { index: number; quantity: number; full: boolean };
+
+/**
+ * A return receipt (operation 6) for some rows of a printed sale receipt.
+ * The rows' ids on the register (rpid) come from operation 10; if the
+ * register does not answer it, the row's position is used. A return of
+ * every row in full sends no row list.
+ */
+export async function returnOnDevice(
+  cfg: HdmDeviceConfig,
+  sale: { crn: string | null; receiptId: string | null; rows: number },
+  rows: ReturnRow[],
+  cash: number,
+  card: number,
+  emarks: string[],
+): Promise<{ result: Record<string, unknown> | null; failure: string | null }> {
+  const receiptId = String(sale.receiptId ?? "");
+  const crn = sale.crn ?? "";
+
+  let rpids: (number | undefined)[] = [];
+  const info = await callOnDevice(cfg, 10, { receiptId, crn });
+  if (info.result) {
+    const list = ((info.result.totals ?? info.result.items ?? []) as Record<string, unknown>[]) || [];
+    rpids = list.map((r) => (typeof r.rpid === "number" ? r.rpid : typeof r.receiptProductId === "number" ? r.receiptProductId : undefined));
+  }
+
+  const whole = rows.length === sale.rows && rows.every((r) => r.full);
+  const body = (ticket: string | number) => ({
+    crn,
+    returnTicketId: ticket,
+    cashAmountForReturn: r2(cash),
+    cardAmountForReturn: r2(card),
+    ...(emarks.length > 0 ? { eMarks: emarks } : {}),
+    ...(whole ? {} : { returnItemList: rows.map((r) => ({ rpid: rpids[r.index] ?? r.index, quantity: r3(r.quantity) })) }),
+  });
+
+  // The spec types the receipt number as a number, its example sends a string: try both.
+  const asNumber = /^\d+$/.test(receiptId) ? Number(receiptId) : receiptId;
+  const first = await callOnDevice(cfg, 6, body(asNumber));
+  if (first.result || typeof asNumber === "string" || ![105, 157, 400].includes(first.code ?? 0)) return first;
+  return callOnDevice(cfg, 6, body(receiptId));
+}

@@ -198,9 +198,12 @@ export default function EmarkScanner({ title, codes, taken, onChange, onClose, c
         {codes.length > 0 && (
           <ul className="max-h-40 space-y-1 overflow-y-auto text-xs">
             {codes.map((code, i) => (
-              <li key={code} className="flex items-center justify-between gap-2 rounded bg-muted px-2 py-1">
-                <span className="truncate font-mono" title={code}>
-                  {i + 1}. {showEmark(code, 40)}
+              <li key={code} className="flex items-start justify-between gap-2 rounded bg-muted px-2 py-1">
+                <span className="min-w-0 break-all font-mono">
+                  {i + 1}. {showEmark(code, 200)}
+                  <span className={`ml-1.5 whitespace-nowrap rounded px-1 font-sans font-semibold ${code.includes("\u001d") ? "bg-green-100 text-green-800" : "bg-slate-200 text-slate-700"}`}>
+                    {Array.from(code).length} նիշ · GS ␝ {code.split("\u001d").length - 1}
+                  </span>
                 </span>
                 <button
                   type="button"

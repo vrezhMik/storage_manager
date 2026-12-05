@@ -44,6 +44,7 @@ export type HdmReceipt = {
   qr?: string | null;
   items?: HdmItem[];
   returnOfReceiptId?: string | null;
+  emarks?: string[];
   copy?: boolean;
 };
 

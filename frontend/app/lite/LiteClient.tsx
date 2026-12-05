@@ -7,9 +7,9 @@ import { API_BASE, authFetch } from "../lib/auth";
 import { canUseHdmDevice } from "../lib/device";
 import { formatAmount } from "../reports/sales/salesData";
 import { errorText } from "../sales/salesShared";
-import { APP_MISSING, buildDeviceReceipt, checkDevice, printOnDevice } from "../sales/hdm/deviceReceipt";
+import { APP_MISSING, buildDeviceReceipt, checkDevice, printOnDevice, returnOnDevice } from "../sales/hdm/deviceReceipt";
 import HdmReceiptView, { printReceipt, useEscape } from "../sales/hdm/HdmReceiptView";
-import EmarkScanner, { isEmark, normalizeEmark } from "../sales/hdm/EmarkScanner";
+import EmarkScanner, { isEmark, normalizeEmark, showEmark } from "../sales/hdm/EmarkScanner";
 import { HdmDevice, HdmDeviceConfig, HdmReceipt, num, round2 } from "../sales/hdm/hdmShared";
 
 // Flexit Lite: a shop without 1C. Its own product list, a sale screen and
@@ -130,6 +130,163 @@ function ProductForm({ product, onClose, onSaved }: { product: Product | null; o
   );
 }
 
+/* ---------- return ---------- */
+// A return of some rows of a sale receipt on the register: rows can be
+// removed or their quantity lowered; the money goes back the way it was paid.
+function ReturnModal({ sale, onClose, onDone }: { sale: HdmReceipt; onClose: () => void; onDone: (r: HdmReceipt) => void }) {
+  const items = sale.items ?? [];
+  const [rows, setRows] = useState(
+    items.map((it, index) => ({ index, name: it.goodName, unit: it.unit ?? "", price: it.price ?? 0, discount: it.discount ?? 0, max: it.quantity, qty: String(it.quantity) })),
+  );
+  const [way, setWay] = useState<"cash" | "card">(sale.card > 0 && sale.cash === 0 ? "card" : "cash");
+  const [codes, setCodes] = useState<string[]>([]);
+  const [scanning, setScanning] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const chosen = rows.filter((r) => num(r.qty) > 0);
+  const amount = round2(chosen.reduce((s, r) => s + num(r.qty) * r.price * (1 - r.discount / 100), 0));
+  const left = round2(sale.total - (sale.returnedTotal ?? 0));
+  const problems: string[] = [];
+  if (chosen.length === 0) problems.push("ընտրեք գոնե մեկ տող");
+  if (rows.some((r) => num(r.qty) > r.max)) problems.push("քանակը մեծ է վաճառվածից");
+  if (amount > left + 0.01) problems.push(`վերադարձը մեծ է մնացածից (${formatAmount(left)} ֏)`);
+
+  const send = async () => {
+    if (busy || problems.length > 0) return;
+    if (!window.confirm(`Տպե՞լ վերադարձի կտրոն ${formatAmount(amount)} դրամով։`)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const cfg = await authFetch<HdmDeviceConfig>(`${API_BASE}/lite/device`);
+      const cash = way === "cash" ? amount : 0;
+      const card = way === "card" ? amount : 0;
+      const returned = chosen.map((r) => ({ index: r.index, quantity: num(r.qty), full: num(r.qty) >= r.max }));
+      const { result, failure } = await returnOnDevice(cfg, { crn: sale.crn ?? null, receiptId: sale.receiptId, rows: items.length }, returned, cash, card, codes);
+      const saved = await authFetch<HdmReceipt>(`${API_BASE}/lite/receipts/${sale.id}/return`, {
+        method: "POST",
+        body: JSON.stringify({
+          cashAmount: cash,
+          cardAmount: card,
+          total: amount,
+          items: chosen.map((r) => ({ receiptProductId: r.index, goodName: r.name, quantity: num(r.qty), unit: r.unit, price: r.price })),
+          emarks: codes,
+          result,
+          error: failure,
+        }),
+      }).catch((err) => {
+        if (!failure) throw new Error(`Վերադարձը տպվեց ՀԴՄ-ով, բայց չպահպանվեց Flexit-ում (${errorText(err)})`);
+        return null;
+      });
+      if (failure) {
+        setError(failure);
+        setBusy(false);
+        return;
+      }
+      if (saved) onDone(saved);
+    } catch (err) {
+      setError(errorText(err));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal onClose={onClose}>
+      <div className="space-y-3">
+        <h3 className="text-lg font-bold">↩ Վերադարձ · կտրոն N {sale.receiptId}</h3>
+        <p className="text-xs text-slate-500">Թողեք միայն վերադարձվող տողերը (✕) կամ փոքրացրեք քանակը։</p>
+        <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+          {rows.map((r) => (
+            <li key={r.index} className="flex items-center gap-2 px-3 py-2 text-sm">
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{r.name}</span>
+                <span className="text-xs text-slate-500">
+                  {formatAmount(r.price)} ֏ · վաճառվել է {r.max} {r.unit}
+                </span>
+              </span>
+              <input
+                value={r.qty}
+                onChange={(e) => setRows((prev) => prev.map((x) => (x.index === r.index ? { ...x, qty: e.target.value } : x)))}
+                inputMode="decimal"
+                className="w-16 rounded-lg border border-slate-300 bg-white px-1 py-1 text-center text-sm text-slate-900"
+                aria-label={`Վերադարձվող քանակ՝ ${r.name}`}
+              />
+              <button
+                type="button"
+                onClick={() => setRows((prev) => prev.filter((x) => x.index !== r.index))}
+                className="rounded-lg px-2 py-1 text-slate-400 hover:bg-red-50 hover:text-red-700"
+                aria-label={`Հեռացնել ${r.name}`}
+              >
+                ✕
+              </button>
+            </li>
+          ))}
+          {rows.length === 0 && <li className="px-3 py-4 text-center text-sm text-slate-500">Տողեր չեն մնացել</li>}
+        </ul>
+
+        <div className="grid grid-cols-2 gap-2">
+          {(
+            [
+              ["cash", "💵 Կանխիկ"],
+              ["card", "💳 Քարտ"],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setWay(k)}
+              className={`rounded-xl border px-3 py-2 text-sm font-semibold ${way === k ? "border-[#00613C] bg-emerald-50 text-[#00613C]" : "border-slate-300 bg-white text-slate-700"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setScanning(true)}
+          className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#00613C] bg-emerald-50 px-3 py-2 text-sm font-bold text-[#00613C]"
+        >
+          📷 eMark (վերադարձվող դրոշմավորված ապրանքի)
+          {codes.length > 0 && <span className="rounded-full bg-[#00613C] px-2 py-0.5 text-xs text-white">{codes.length}</span>}
+        </button>
+        {(sale.emarks ?? []).length > 0 && (
+          <div className="flex flex-wrap gap-1.5 text-xs">
+            <span className="text-slate-500">Վաճառքի կոդերը՝</span>
+            {(sale.emarks ?? []).map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setCodes((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]))}
+                className={`rounded px-1.5 py-0.5 font-mono ${codes.includes(c) ? "bg-[#00613C] text-white" : "bg-slate-100 text-slate-700"}`}
+                title={c}
+              >
+                {showEmark(c, 20)}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="flex items-baseline justify-between border-t border-slate-200 pt-3">
+          <span className="text-sm text-slate-600">Վերադարձ</span>
+          <b className="text-2xl tabular-nums text-red-700">−{formatAmount(amount)} ֏</b>
+        </div>
+        {problems.length > 0 && <p className="text-xs text-slate-500">{problems.join(", ")}</p>}
+        {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">✕ {error}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className={ghost}>
+            Չեղարկել
+          </button>
+          <button type="button" onClick={send} disabled={busy || problems.length > 0} className={primary}>
+            {busy ? "Տպվում է…" : "↩ Տպել վերադարձ"}
+          </button>
+        </div>
+      </div>
+      {scanning && <EmarkScanner title="վերադարձ" codes={codes} taken={new Set()} onChange={setCodes} onClose={() => setScanning(false)} />}
+    </Modal>
+  );
+}
+
 /* ---------- page ---------- */
 function LiteView() {
   const [tab, setTab] = useState<Tab>("sale");
@@ -162,6 +319,7 @@ function LiteView() {
   const [sending, setSending] = useState(false);
   const [saleError, setSaleError] = useState<string | null>(null);
   const [shown, setShown] = useState<HdmReceipt | null>(null);
+  const [returning, setReturning] = useState<HdmReceipt | null>(null);
   const [check, setCheck] = useState<{ ok: boolean; text: string } | null>(null);
   const [checking, setChecking] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -236,7 +394,7 @@ function LiteView() {
       try {
         receipt = await authFetch<HdmReceipt>(`${API_BASE}/lite/receipts`, {
           method: "POST",
-          body: JSON.stringify({ cashAmount: cash, cardAmount, total, items: stored, result, error: failure }),
+          body: JSON.stringify({ cashAmount: cash, cardAmount, total, items: stored, emarks, result, error: failure }),
         });
       } catch (err) {
         if (!failure) {
@@ -296,7 +454,7 @@ function LiteView() {
   };
   const today = new Date().toDateString();
   const todays = (receipts ?? []).filter((r) => r.status === "OK" && r.printedAt && new Date(r.printedAt).toDateString() === today);
-  const todayTotal = round2(todays.reduce((s, r) => s + r.total, 0));
+  const todayTotal = round2(todays.reduce((s, r) => s + (r.type === "RETURN" ? -r.total : r.total), 0));
 
   return (
     <div className="App">
@@ -509,7 +667,7 @@ function LiteView() {
               </div>
               <div className={`${card} p-4`}>
                 <p className="text-xs text-slate-500">Կտրոններ այսօր</p>
-                <p className="text-2xl font-bold tabular-nums text-[#00613C]">{todays.length}</p>
+                <p className="text-2xl font-bold tabular-nums text-[#00613C]">{todays.filter((r) => r.type !== "RETURN").length}</p>
               </div>
             </div>
             <div className={`${card} divide-y divide-slate-100 text-sm text-slate-900`}>
@@ -522,7 +680,7 @@ function LiteView() {
                   <button key={r.id} type="button" onClick={() => r.status === "OK" && openReceipt(r.id)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50">
                     <span className="min-w-0">
                       <span className="block font-medium">
-                        Կտրոն{r.receiptId ? ` N ${r.receiptId}` : ""}
+                        {r.type === "RETURN" ? "↩ Վերադարձ" : "Կտրոն"}{r.receiptId ? ` N ${r.receiptId}` : ""}
                         {r.fiscal ? ` · ՖՀ ${r.fiscal}` : ""}
                       </span>
                       <span className="block text-xs text-slate-500">
@@ -535,7 +693,7 @@ function LiteView() {
                     {r.status === "FAILED" ? (
                       <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">Սխալ</span>
                     ) : (
-                      <b className="tabular-nums">{formatAmount(r.total)} ֏</b>
+                      <b className={`tabular-nums ${r.type === "RETURN" ? "text-red-700" : ""}`}>{r.type === "RETURN" ? "−" : ""}{formatAmount(r.total)} ֏{r.returnedTotal > 0 ? <span className="block text-right text-[11px] font-normal text-red-700">վերադարձ՝ {formatAmount(r.returnedTotal)}</span> : null}</b>
                     )}
                   </button>
                 ))
@@ -563,7 +721,19 @@ function LiteView() {
           <div className="max-h-[70vh] overflow-y-auto rounded-lg border bg-white">
             <HdmReceiptView receipt={shown} />
           </div>
-          <div className="mt-3 flex justify-end gap-2">
+          <div className="mt-3 flex flex-wrap justify-end gap-2">
+            {shown.type === "SALE" && shown.status === "OK" && shown.mode === "device" && (shown.returnedTotal ?? 0) < shown.total - 0.01 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setReturning(shown);
+                  setShown(null);
+                }}
+                className={ghost}
+              >
+                ↩ Վերադարձ
+              </button>
+            )}
             <button type="button" onClick={() => setShown(null)} className={ghost}>
               Փակել
             </button>
@@ -572,6 +742,18 @@ function LiteView() {
             </button>
           </div>
         </Modal>
+      )}
+
+      {returning && (
+        <ReturnModal
+          sale={returning}
+          onClose={() => setReturning(null)}
+          onDone={(r) => {
+            setReturning(null);
+            setShown(r);
+            loadReceipts();
+          }}
+        />
       )}
     </div>
   );
