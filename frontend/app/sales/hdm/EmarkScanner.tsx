@@ -14,6 +14,28 @@ export const EMARK_MAX = 128;
 const codeLength = (code: string) => Array.from(code).length;
 export const isEmark = (code: string) => codeLength(code) >= EMARK_MIN && codeLength(code) <= EMARK_MAX;
 
+const GS = "\u001d";
+
+/**
+ * The code as the cash register wants it: the GS separator (ASCII 29) as a
+ * real character (sent as \u001d in JSON). Keyboard-like scanners often send
+ * a stand-in for it ("<GS>", "{GS}", "^]", the text "\u001d", "␝") or put
+ * the AIM symbology prefix ("]d2", "]Q3") in front; a leading GS (FNC1) is dropped.
+ */
+export const normalizeEmark = (raw: string) => {
+  let code = raw.replace(/[\r\n]/g, "");
+  code = code.replace(/^\](d2|Q1|Q3|C1)/, "");
+  code = code.replace(/<GS>|\{GS\}|\[GS\]|\\u001[dD]|\\x1[dD]|\^\]|␝/g, GS);
+  return code.replace(/^\u001d+/, "");
+};
+
+// GTIN of the goods (14 digits after "01" at the start), or null.
+export const emarkGtin = (code: string) => /^01(\d{14})/.exec(code.replace(/^\u001d+/, ""))?.[1] ?? null;
+
+// Same product barcode and GTIN, ignoring leading zeros (EAN-13 inside a GTIN-14).
+export const sameGtin = (barcode: string | null | undefined, gtin: string) =>
+  !!barcode && /^\d{8,14}$/.test(barcode.trim()) && barcode.trim().replace(/^0+/, "") === gtin.replace(/^0+/, "");
+
 // The code as shown: separators visible, the middle shortened.
 export const showEmark = (code: string, max = 28) => {
   const text = code.replace(/\u001d/g, "␝");
@@ -29,9 +51,11 @@ type Props = {
   taken: Set<string>;
   onChange: (codes: string[]) => void;
   onClose: () => void;
+  // Extra check of a new code: an error text refuses it, a label is shown on success.
+  check?: (code: string) => { error?: string; label?: string };
 };
 
-export default function EmarkScanner({ title, codes, taken, onChange, onClose }: Props) {
+export default function EmarkScanner({ title, codes, taken, onChange, onClose, check }: Props) {
   useEscape(onClose);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const codesRef = useRef(codes);
@@ -42,7 +66,7 @@ export default function EmarkScanner({ title, codes, taken, onChange, onClose }:
   const [manual, setManual] = useState("");
 
   const add = (raw: string) => {
-    const code = raw.replace(/\r|\n/g, "");
+    const code = normalizeEmark(raw);
     const now = Date.now();
     // The camera sees the same code many times a second.
     if (lastRef.current?.code === code && now - lastRef.current.at < 2500) return;
@@ -56,9 +80,18 @@ export default function EmarkScanner({ title, codes, taken, onChange, onClose }:
       setMessage({ ok: false, text: "Այս կոդն արդեն ավելացված է" });
       return;
     }
+    if (/[^!-~\u001d]/.test(code)) {
+      setMessage({ ok: false, text: "Կոդում կան անթույլատրելի նշաններ. ստուգեք սկաների լեզուն (պետք է անգլերեն դասավորություն)" });
+      return;
+    }
+    const checked = check?.(code);
+    if (checked?.error) {
+      setMessage({ ok: false, text: checked.error });
+      return;
+    }
     const next = [...codesRef.current, code];
     onChange(next);
-    setMessage({ ok: true, text: `Ավելացավ (${next.length})` });
+    setMessage({ ok: true, text: `${checked?.label ? `${checked.label} · ` : ""}Ավելացավ (${next.length})` });
     try {
       navigator.vibrate?.(80);
     } catch {

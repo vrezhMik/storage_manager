@@ -9,6 +9,7 @@ import { formatAmount } from "../reports/sales/salesData";
 import { errorText } from "../sales/salesShared";
 import { APP_MISSING, buildDeviceReceipt, checkDevice, printOnDevice } from "../sales/hdm/deviceReceipt";
 import HdmReceiptView, { printReceipt, useEscape } from "../sales/hdm/HdmReceiptView";
+import EmarkScanner, { emarkGtin, isEmark, normalizeEmark, sameGtin } from "../sales/hdm/EmarkScanner";
 import { HdmDevice, HdmDeviceConfig, HdmReceipt, num, round2 } from "../sales/hdm/hdmShared";
 
 // Flexit Lite: a shop without 1C. Its own product list, a sale screen and
@@ -16,7 +17,8 @@ import { HdmDevice, HdmDeviceConfig, HdmReceipt, num, round2 } from "../sales/hd
 // Flexit Android app on a phone in the same network.
 
 type Product = { id: number; name: string; atg: string; unit: string; price: number; barcode: string | null; code: string | null };
-type Line = { id: number; qty: number };
+// emarks: the scanned eMark codes of a marked product, one per unit.
+type Line = { id: number; qty: number; emarks?: string[] };
 type Tab = "sale" | "products" | "receipts";
 
 const UNITS = ["հատ", "կգ", "լ", "մ", "տուփ"];
@@ -171,16 +173,71 @@ function LiteView() {
   const cardAmount = payment === "card" ? total : 0;
   const change = round2(cash + cardAmount - total);
 
-  const add = (id: number) =>
+  // A row with eMark codes is counted by its codes: one code per unit.
+  const hasCodes = (id: number) => (cart.find((l) => l.id === id)?.emarks?.length ?? 0) > 0;
+  const add = (id: number) => {
+    if (hasCodes(id)) {
+      setScanning(true);
+      return;
+    }
     setCart((prev) => {
       const line = prev.find((l) => l.id === id);
       return line ? prev.map((l) => (l.id === id ? { ...l, qty: Math.round((l.qty + 1) * 1000) / 1000 } : l)) : [...prev, { id, qty: 1 }];
     });
-  const setQty = (id: number, qty: number) => setCart((prev) => (qty > 0 ? prev.map((l) => (l.id === id ? { ...l, qty: Math.round(qty * 1000) / 1000 } : l)) : prev.filter((l) => l.id !== id)));
+  };
+  const setQty = (id: number, qty: number) => {
+    if (hasCodes(id)) return;
+    setCart((prev) => (qty > 0 ? prev.map((l) => (l.id === id ? { ...l, qty: Math.round(qty * 1000) / 1000 } : l)) : prev.filter((l) => l.id !== id)));
+  };
+
+  /* eMark: the code carries the GTIN, so scanning it finds the product. */
+  const [scanning, setScanning] = useState(false);
+  const cartEmarks = cart.flatMap((l) => l.emarks ?? []);
+  const productOfEmark = (code: string) => {
+    const gtin = emarkGtin(code);
+    if (!gtin) return { error: "Կոդից չհաջողվեց կարդալ ապրանքի GTIN-ը" };
+    const product = (products ?? []).find((p) => sameGtin(p.barcode, gtin));
+    if (!product) return { error: `${gtin} շտրիխկոդով ապրանք չկա. ավելացրեք այն «Ապրանքներ»-ում այս շտրիխկոդով`, gtin };
+    return { product, label: product.name };
+  };
+  const setEmarks = (next: string[]) =>
+    setCart((prev) => {
+      const kept = prev
+        .map((l) => {
+          if (!l.emarks?.length) return l;
+          const emarks = l.emarks.filter((c) => next.includes(c));
+          return emarks.length ? { ...l, emarks, qty: emarks.length } : null;
+        })
+        .filter((l): l is Line => l !== null);
+      const known = new Set(kept.flatMap((l) => l.emarks ?? []));
+      next
+        .filter((c) => !known.has(c))
+        .forEach((code) => {
+          const product = productOfEmark(code).product;
+          if (!product) return;
+          const i = kept.findIndex((l) => l.id === product.id);
+          if (i < 0) kept.push({ id: product.id, qty: 1, emarks: [code] });
+          else {
+            const emarks = [...(kept[i].emarks ?? []), code];
+            kept[i] = { ...kept[i], emarks, qty: emarks.length };
+          }
+        });
+      return kept;
+    });
 
   const onSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter") return;
     const q = search.trim();
+    // A 2D scanner read an eMark into the search field.
+    const code = normalizeEmark(q);
+    if (isEmark(code) && emarkGtin(code)) {
+      const found2 = productOfEmark(code);
+      if (found2.error) setSaleError(found2.error);
+      else if (cartEmarks.includes(code)) setSaleError("Այս eMark կոդն արդեն կտրոնում է");
+      else setEmarks([...cartEmarks, code]);
+      setSearch("");
+      return;
+    }
     const exact = (products ?? []).find((p) => p.barcode && p.barcode === q);
     const pick = exact ?? (found.length === 1 ? found[0] : null);
     if (pick) {
@@ -213,7 +270,7 @@ function LiteView() {
       const cfg = await deviceConfig();
       const lines = cart.map((l) => {
         const p = byId.get(l.id)!;
-        return { goodName: p.name, goodCode: p.code || p.barcode || "", adgCode: p.atg, unit: p.unit, quantity: l.qty, price: p.price };
+        return { goodName: p.name, goodCode: p.code || p.barcode || "", adgCode: p.atg, unit: p.unit, quantity: l.qty, price: p.price, emarks: l.emarks };
       });
       const { stored, body } = buildDeviceReceipt(lines, cfg, cash, cardAmount, null);
       const { result, failure } = await printOnDevice(cfg, body);
@@ -317,6 +374,14 @@ function LiteView() {
                 className={`${input} py-3 text-base`}
                 autoFocus
               />
+              <button
+                type="button"
+                onClick={() => setScanning(true)}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#00613C] bg-emerald-50 px-4 py-3 text-base font-bold text-[#00613C] hover:bg-emerald-100"
+              >
+                📷 Սկանավորել eMark (դրոշմավորված ապրանք)
+                {cartEmarks.length > 0 && <span className="rounded-full bg-[#00613C] px-2 py-0.5 text-xs text-white">{cartEmarks.length}</span>}
+              </button>
               {products === null ? (
                 <div className="h-24 animate-pulse rounded-2xl bg-slate-100" />
               ) : products.length === 0 ? (
@@ -361,6 +426,21 @@ function LiteView() {
                           <span className="font-semibold">{p.name}</span>
                           <span className="font-semibold tabular-nums">{formatAmount(round2(p.price * l.qty))}</span>
                         </div>
+                        {l.emarks?.length ? (
+                          <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
+                            <button
+                              type="button"
+                              onClick={() => setScanning(true)}
+                              className="rounded-lg bg-emerald-50 px-2.5 py-1 font-semibold text-[#00613C]"
+                              title="Քանակը eMark կոդերի թիվն է"
+                            >
+                              🏷 {l.emarks.length} eMark
+                            </button>
+                            <span>
+                              {l.qty} {p.unit} × {formatAmount(p.price)}
+                            </span>
+                          </div>
+                        ) : (
                         <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
                           <button type="button" onClick={() => setQty(l.id, l.qty - 1)} className="rounded-lg bg-emerald-50 px-2.5 py-0.5 text-base font-bold text-[#00613C]">
                             −
@@ -380,6 +460,7 @@ function LiteView() {
                             {p.unit} × {formatAmount(p.price)}
                           </span>
                         </div>
+                        )}
                       </li>
                     );
                   })}
@@ -519,6 +600,20 @@ function LiteView() {
           </div>
         )}
       </main>
+
+      {scanning && (
+        <EmarkScanner
+          title="դրոշմավորված ապրանք"
+          codes={cartEmarks}
+          taken={new Set()}
+          onChange={setEmarks}
+          onClose={() => setScanning(false)}
+          check={(code) => {
+            const r = productOfEmark(code);
+            return r.error ? { error: r.error } : { label: r.label };
+          }}
+        />
+      )}
 
       {editing !== null && (
         <ProductForm
